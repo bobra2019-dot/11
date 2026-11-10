@@ -1,0 +1,37 @@
+@import "tailwindcss";
+@source "../app/public";
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+:root { --acc: #ffc2dc; }
+
+@layer components {
+  .card { @apply rounded-2xl border border-white/10 bg-zinc-950/60 backdrop-blur-xl; }
+  .inp { @apply w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-base md:text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-white/30 transition; }
+  .btn, .btn-acc { @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-zinc-100 transition hover:bg-white/10 active:scale-[.98] disabled:opacity-40 disabled:pointer-events-none cursor-pointer; }
+  .btn-acc { @apply border-transparent bg-(--acc) text-black hover:bg-(--acc) hover:brightness-110; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-0.5 text-xs text-zinc-300; }
+  .nav { @apply flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-zinc-400 transition hover:bg-white/5 hover:text-zinc-100 cursor-pointer; }
+  .nav.on { @apply bg-white/10 text-white; }
+  .lbl { @apply mb-1.5 flex items-center gap-1.5 text-xs font-medium text-zinc-400; }
+  .tip { @apply relative inline-flex size-4 cursor-help items-center justify-center rounded-full border border-white/20 text-[10px] text-zinc-400; }
+  .tip:hover::after { content: attr(data-tip); @apply absolute bottom-6 left-1/2 z-50 w-56 max-w-[70vw] md:w-64 -translate-x-1/2 rounded-lg border border-white/10 bg-zinc-900 p-2.5 text-xs font-normal leading-relaxed text-zinc-200 shadow-xl normal-case tracking-normal; }
+  .mnav { @apply flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl py-1.5 text-[10px] text-zinc-500 transition active:scale-95; }
+  .mnav.on { @apply bg-white/10 text-(--acc); }
+  .dot { position: relative; }
+  .dot::after { content: ''; @apply absolute top-1.5 right-2 size-2 rounded-full bg-sky-400 ring-2 ring-black; }
+  .ic { @apply size-[18px] shrink-0 fill-none stroke-current stroke-2; stroke-linecap: round; stroke-linejoin: round; }
+}
+
+.page { animation: pg .45s cubic-bezier(.22,1,.36,1); }
+@keyframes pg { from { opacity: 0; transform: translateY(10px); } }
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+.leaflet-container { background: #0a0a0a !important; font-family: inherit; }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #18181b; color: #f4f4f5; border: 1px solid #27272a; }
+.leaflet-control-attribution { background: rgba(0,0,0,.6) !important; color: #71717a !important; } .leaflet-control-attribution a { color: #a1a1aa !important; }
+.dark-tiles { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.3); }
+.leaflet-bar a { background: #18181b !important; color: #e4e4e7 !important; border-color: #27272a !important; }
+
+html, body { height: 100dvh; } body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }

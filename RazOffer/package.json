@@ -1,0 +1,13 @@
+{
+  "name": "razoffer",
+  "private": true,
+  "version": "1.1.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4",
+    "telegram": "2.26.22"
+  }
+}
