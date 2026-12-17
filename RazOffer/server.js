@@ -30,6 +30,7 @@ if (!db().users.some(u => u.role === 'admin')) {
   fs.writeFileSync(path.join(store.DIR, 'admin-key.txt'), key + '\n');
 }
 const adminKey = db().users.find(u => u.role === 'admin').key;
+let extHost = ''; // базовый URL, запоминаем при первом обращении — для автосенда
 
 function auth(req) {
   const t = (req.headers.authorization || '').replace('Bearer ', '');
@@ -479,6 +480,16 @@ async function autoTick() {
       if (h < 10 || h >= 19 || Date.now() < (a.nextAt || 0) || !tg.status(uid).connected) continue;
       const id = a.queue[0], l = db().leads.find(x => x.id === id && x.uid === uid);
       if (!fresh(l)) { a.queue.shift(); store.save(); continue; }
+      // демо-сайт с данными бизнеса — строим ДО текста, чтобы ссылка была в первом же сообщении
+      if (!l.demoUrl) {
+        try {
+          const base = process.env.PUBLIC_URL || extHost || `http://localhost:${PORT}`;
+          const r = await demo.build(l, ai, db().settings[uid].ai);
+          l.demoUrl = base + '/d/' + r.slug;
+          l.demoModel = r.model;
+          store.save();
+        } catch (e) { console.error('auto-demo', e.message); }
+      }
       let text;
       try { text = await ai.message(db().settings[uid].ai, l, 'first', []); } catch (e) { text = ai.template(l, 'first'); }
       if (!fresh(l)) { a.queue.shift(); store.save(); continue; } // пока писал ИИ, ты мог написать сам
@@ -576,11 +587,16 @@ on('POST', '/api/leads/:id/enrich', async (req, res, { u, p }) => {
     send(res, 200, { found: n, lead: l });
   } catch (e) { send(res, 400, { error: e.message }); }
 });
-on('POST', '/api/leads/:id/demo', async (req, res, { u, p }) => {
+on('POST', '/api/leads/:id/demo', async (req, res, { u, p, b }) => {
   const l = own(u, p.id); if (!l) return send(res, 404, {});
-  const slug = await demo.build(l, ai, db().settings[u.id]?.ai, isFood(l));
-  l.demoUrl = (process.env.PUBLIC_URL || `http://${req.headers.host}`) + '/d/' + slug;
-  store.save(); send(res, 200, { url: l.demoUrl });
+  const base = process.env.PUBLIC_URL
+    || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers['x-forwarded-host'] || req.headers.host}`;
+  const { slug, model } = await demo.build(l, ai, db().settings[u.id]?.ai, { model: b?.model });
+  extHost = base;
+  demo.remove(l.demoUrl); // подчистить прошлую версию
+  l.demoUrl = base + '/d/' + slug;
+  l.demoModel = model;
+  store.save(); send(res, 200, { url: l.demoUrl, model });
 });
 on('GET', '/api/export.csv', (req, res, { u }) => {
   const L = db().leads.filter(l => l.uid === u.id);

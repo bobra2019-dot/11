@@ -392,8 +392,9 @@ async function openLead(id) {
       <div><div class="lbl">Статус</div><select class="inp" onchange="patchLead(${l.id},{status:this.value})">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div><div class="lbl">Напомнить ${tip('Когда вернуться к компании. Ставится само: через 2 дня после твоего сообщения.')}</div><input type="datetime-local" class="inp [color-scheme:dark]" value="${nextVal}" onchange="patchLead(${l.id},{nextAt:this.value?new Date(this.value).getTime():null})"></div>
       <div><div class="lbl">Владелец / ЛПР</div><input class="inp" value="${esc(l.owner)}" placeholder="Имя, если узнал" onchange="patchLead(${l.id},{owner:this.value})"></div>
-      <div><div class="lbl">Демо-сайт ${tip('Бесплатная демо-страница с названием, адресом, кнопками и примерным меню или услугами. Ссылку можно отправить компании.')}</div>
-        ${l.demoUrl ? `<div class="flex gap-2"><a class="btn flex-1 truncate" target="_blank" href="${esc(l.demoUrl)}">Открыть</a><button class="btn !px-3" onclick="copy('${esc(l.demoUrl)}')">${ic('copy')}</button><button class="btn !px-3" title="Пересоздать" onclick="makeDemo(${l.id},this)">${ic('spark')}</button></div>` : `<button class="btn w-full" onclick="makeDemo(${l.id},this)">${ic('spark')}Сделать демо</button>`}</div>
+      <div class="field-demo"><div class="lbl">Демо-сайт ${tip('Демо-страница собирается из данных компании: название, адрес, услуги и цены. Выбери модель оформления — тёмная, яркая или светлая. Ссылка уходит в первом сообщении при автоотправке.')}</div>
+        <div class="flex gap-1 mb-2">${[['noir', 'Тёмная'], ['splash', 'Яркая'], ['clean', 'Светлая']].map(([m, t]) => `<button class="chip ${l.demoModel === m ? 'on' : ''}" data-m="${m}" onclick="pickModel(this)">${t}</button>`).join('')}</div>
+        ${l.demoUrl ? `<div class="flex gap-2"><a class="btn flex-1 truncate" target="_blank" href="${esc(l.demoUrl)}">Открыть</a><button class="btn !px-3" onclick="copy('${esc(l.demoUrl)}')">${ic('copy')}</button><button class="btn !px-3" title="Пересоздать в выбранной модели" onclick="makeDemo(${l.id},this)">${ic('spark')}</button></div>` : `<button class="btn w-full" onclick="makeDemo(${l.id},this)">${ic('spark')}Сделать демо</button>`}</div>
     </div>
     <div><div class="lbl">Заметка</div><textarea class="inp min-h-16" placeholder="Что важно помнить" onchange="patchLead(${l.id},{note:this.value})">${esc(l.note)}</textarea></div>
     <div><div class="lbl">Переписка ${tip('Сюда записываешь, что отправил и что ответили. Так работает «Пора дожать» и план на день.')}</div>
@@ -444,10 +445,17 @@ async function logMsg(id, dir) {
   const text = $('#draft').value.trim(); if (!text) return toast(dir === 'in' ? 'Вставь их ответ в поле' : 'Поле пустое', 1);
   await api(`/api/leads/${id}/messages`, { method: 'POST', body: { dir, text } }); openLead(id);
 }
+function pickModel(chip) { // одиночный выбор модели демо
+  chip.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === chip));
+}
 async function makeDemo(id, btn) {
+  const model = btn.closest('.field-demo')?.querySelector('.chip.on')?.dataset.m; // без выбора — модель по нише
   btn.disabled = true; btn.innerHTML = 'Делаю…';
-  try { const r = await api(`/api/leads/${id}/demo`, { method: 'POST' }); toast('Демо готово'); openLead(id); window.open(r.url, '_blank'); }
-  catch (e) { toast(e.message, 1); btn.disabled = false; }
+  try {
+    const r = await api(`/api/leads/${id}/demo`, { method: 'POST', body: { model } });
+    toast('Демо готово — ' + ({ noir: 'тёмная', splash: 'яркая', clean: 'светлая' }[r.model] || r.model) + ' модель');
+    openLead(id); window.open(r.url, '_blank');
+  } catch (e) { toast(e.message, 1); btn.disabled = false; }
 }
 async function delLead(id) { if (!confirm('Удалить лид?')) return; await api('/api/leads/' + id, { method: 'DELETE' }); closeLead(); }
 

@@ -120,11 +120,14 @@ function template(l, mode) {
   return `Здравствуйте! Пишу по поводу «${l.name}»: ${praise}. ${site} ${l.demoUrl ? 'Набросал для вас бесплатный демо-вариант: ' + l.demoUrl + ' —' : 'Могу бесплатно набросать демо-вариант под вас —'} как вам идея?`;
 }
 
-async function demoMenu(cfg, lead, food) {
-  const ask = food
-    ? `Составь правдоподобное демо-меню для заведения «${lead.name}» (${(lead.rubrics || []).join(', ')}, город ${lead.cityName || lead.city}). 3–4 раздела по 4 позиции, цены в рублях типичные для города.`
-    : `Составь правдоподобный список услуг для «${lead.name}» (${(lead.rubrics || []).join(', ')}, город ${lead.cityName || lead.city}). 2–3 раздела по 3–4 услуги, цены в рублях «от».`;
-  const txt = await chat(cfg, [{ role: 'user', content: ask + '\nОтвет строго JSON без пояснений: {"tagline":"короткий слоган","sections":[{"title":"","items":[{"name":"","desc":"","price":""}]}]}' }]);
+async function demoMenu(cfg, lead, niche) {
+  const isFood = typeof niche === 'object' && niche ? (niche.key === 'food' || niche.key === 'bar') : !!niche;
+  const label = (typeof niche === 'object' && niche?.label) || '';
+  const where = [lead.cityName || lead.city, lead.address].filter(Boolean).join(', ');
+  const ask = isFood
+    ? `Составь правдоподобное демо-меню для заведения «${lead.name}»${label ? ` (ниша: ${label})` : ''} (${(lead.rubrics || []).join(', ')}, ${where}). 3 раздела по 3–4 позиции, кухня и цены должны соответствовать городу и формату заведения, цены в рублях.`
+    : `Составь правдоподобный список услуг для «${lead.name}»${label ? ` (ниша: ${label})` : ''} (${(lead.rubrics || []).join(', ')}, ${where}). 2–3 раздела по 3–4 услуги с описанием, цены в рублях «от», характерные для этой ниши и города.`;
+  const txt = await chat(cfg, [{ role: 'user', content: ask + '\nОтвет строго JSON без пояснений: {"tagline":"короткий живой слоган на русском","sections":[{"title":"","items":[{"name":"","desc":"","price":""}]}]}' }]);
   if (!txt) return null;
   return JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());
 }
