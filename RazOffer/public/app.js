@@ -523,6 +523,7 @@ function help() {
     ['Почему «не найден в Telegram»?', 'У компании нет Telegram на этом номере, номер городской или человек скрыл себя от поиска по номеру. Тогда пиши в WhatsApp или звони.'],
     ['Зачем отмечать «Я отправил» и «Они ответили»?', 'Так приложение строит план на день: кому ответить, кого дожать, сколько ты написал сегодня. Без отметок оно не знает, что было.'],
     ['Можно, чтобы он писал сам?', 'Да. Во вкладке «Лиды» отметь галочками новых лидов и нажми «Автоотправка в Telegram». RazOffer сам напишет каждому через твой Telegram: по одному раз в 1,5–4 минуты, круглосуточно (24/7), и не больше дневного лимита. Автопоиск ниш во вкладке «Поиск» (галочка «авто» у пресета) тоже работает круглосуточно. Ответы появятся в карточке лида и на «Сегодня». Первые дни ставь лимит 10–15: новые аккаунты Telegram банит за массовые сообщения незнакомым.'],
+    ['А чтобы совсем без рук?', 'В «Настройках» есть Автопилот: включи галку, впиши города и сферы через запятую — RazOffer сам будет искать компании по кругу, собирать лидов, ставить горячих в очередь и писать им первым с демо-сайтом,24/7. Меняется интервал поиска: 30 минут — 6 часов.'],
     ['Как подключить ИИ?', 'Настройки → ИИ. Подойдёт любой OpenAI-совместимый сервис (Gemini — кнопка «gemini», OpenAI, DeepSeek, OpenRouter, YandexGPT) или GigaChat от Сбера. Вставь ключ, нажми «Проверить». Без ключа работают шаблоны.'],
     ['Что такое демо-сайт?', 'Одностраничный сайт под конкретную компанию: название, рейтинг, адрес, кнопки «Позвонить» и «Как добраться», примерное меню или услуги. Ссылку можно вставить в сообщение — это сильно повышает шанс ответа.'],
     ['Можно ли рассылать автоматически?', 'Нет, и специально не сделано: массовая автоотправка быстро приводит к бану аккаунта, а рекламные рассылки без согласия нарушают закон. Каждое сообщение отправляешь ты сам одной кнопкой — 10–20 личных сообщений в день дают больше, чем 500 спама.'],
@@ -534,7 +535,7 @@ function help() {
 // ---------- Настройки ----------
 const PRESETS = { gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-flash-lite-latest, gemini-3.8-flash'], openai: ['https://api.openai.com/v1', 'gpt-4o-mini'], deepseek: ['https://api.deepseek.com', 'deepseek-chat'], openrouter: ['https://openrouter.ai/api/v1', 'openai/gpt-4o-mini'], yandex: ['https://llm.api.cloud.yandex.net/v1', 'gpt://ВАШ_FOLDER_ID/yandexgpt-lite'] };
 async function settings() {
-  const s = await api('/api/settings'), a = s.ai || { provider: 'none' }, ui = BG.get();
+  const s = await api('/api/settings'), a = s.ai || { provider: 'none' }, ui = BG.get(), pl = s.pilot || {};
   view(`${head('Настройки')}
   <div class="grid gap-4 lg:grid-cols-2">
     <form id="aiF" class="card space-y-4 p-5">
@@ -559,6 +560,17 @@ async function settings() {
         <div><div class="lbl">Цвет</div><div class="flex flex-wrap gap-2.5">${PALETTE.map(([c, n]) => `<button type="button" title="${n}" onclick="setUi({color:'${c}'})" class="size-9 cursor-pointer rounded-full border-2 transition hover:scale-110 ${ui.color === c ? 'border-white scale-110' : 'border-transparent'}" style="background:${c}"></button>`).join('')}</div></div>
         <div><div class="lbl">Интенсивность</div><input type="range" min="0.3" max="3" step="0.1" value="${ui.power}" class="w-full accent-(--acc)" oninput="setUi({power:+this.value},1)"></div>
       </div>
+      <form id="pilotF" class="card space-y-3 p-5">
+        <div class="flex items-center gap-2 text-sm font-semibold">${ic('bolt')}Автопилот ${tip('Сам ищет компании: города и запросы по кругу, собирает лидов и ставит горячих в очередь на сообщения. Работает 24/7, пока включён. Пишет ИИ с демо-сайтом.')}</div>
+        <label class="flex cursor-pointer items-center gap-2 text-sm text-zinc-300"><input id="pOn" type="checkbox" class="size-4 accent-(--acc)" ${pl.on ? 'checked' : ''}> Включён — дальше всё само</label>
+        <div><div class="lbl">Города (через запятую)</div><input id="pCities" class="inp" placeholder="Нижний Новгород, Казань, Москва" value="${esc(pl.cities || '')}"></div>
+        <div><div class="lbl">Сферы (через запятую)</div><input id="pQ" class="inp" placeholder="кафе, барбершоп, автосервис" value="${esc(pl.queries || '')}"></div>
+        <div class="flex items-end gap-2">
+          <div class="flex-1"><div class="lbl">Поиск раз в</div><select id="pEvery" class="inp">${[[30, '30 мин'], [60, '1 час'], [120, '2 часа'], [360, '6 часов']].map(([m, t]) => `<option value="${m}" ${(pl.every || 60) === m ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+          <button class="btn-acc">Сохранить</button>
+        </div>
+        <p class="text-xs leading-relaxed text-zinc-500">Схема: ищет города по кругу → собирает лидов → ставит горячих в очередь → ИИ пишет первым и кидает демо. Останавливаешь снятием галочки.</p>
+      </form>
       <div id="tgCard" class="card space-y-4 p-5"></div>
       <form id="goalF" class="card space-y-3 p-5"><div class="text-sm font-semibold">Цель сообщений в день</div>
         <div class="flex gap-2"><input id="goal" type="number" min="1" max="200" class="inp" value="${s.goal || 10}"><button class="btn">Сохранить</button></div></form>
@@ -569,6 +581,13 @@ async function settings() {
   $('#aiF').onsubmit = async e => { e.preventDefault(); await api('/api/settings', { method: 'PUT', body: { ai: { provider: $('#aP').value, baseUrl: $('#aU').value.trim(), model: $('#aM').value.trim(), scope: $('#aS').value.trim(), apiKey: $('#aK').value.trim(), about: $('#aA').value.trim() } } }); toast('Сохранено'); };
   tgCard();
   $('#goalF').onsubmit = async e => { e.preventDefault(); await api('/api/settings', { method: 'PUT', body: { goal: +$('#goal').value } }); toast('Сохранено'); };
+  $('#pilotF').onsubmit = async e => {
+    e.preventDefault();
+    const cities = $('#pCities').value.trim(), queries = $('#pQ').value.trim();
+    if ($('#pOn').checked && (!cities || !queries)) return toast('Укажи города и сферы — или сними галку', 1);
+    await api('/api/settings', { method: 'PUT', body: { pilot: { on: $('#pOn').checked, cities, queries, every: +$('#pEvery').value } } });
+    toast($('#pOn').checked ? 'Автопилот включён — дальше всё само' : 'Автопилот выключен');
+  };
 }
 // ---------- Telegram ----------
 let TGW = null, tgQrT = null; // куда ушёл код; опрос QR

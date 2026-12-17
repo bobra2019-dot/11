@@ -347,6 +347,7 @@ on('POST', '/api/presets/:id/run', (req, res, { u, p }) => {
   send(res, 200, createJob(u.id, pr));
 });
 // авто: раз в сутки (круглосуточно), по одному живому дублю не плодим
+// + автопилот: сам ищет города×сферы по кругу и ставит горячих в очередь на сообщение
 setInterval(() => {
   const t0 = new Date().setHours(0, 0, 0, 0);
   let changed = false;
@@ -356,6 +357,29 @@ setInterval(() => {
       if (db().jobs.some(j => j.uid === +uid && ['queued', 'running'].includes(j.status) && j.city === p.city && j.query === p.query)) continue;
       p.lastRun = now(); changed = true;
       createJob(+uid, p);
+    }
+    const pl = s.pilot;
+    if (pl?.on) {
+      const cities = String(pl.cities || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
+      const queries = String(pl.queries || '').split(/[,;\n]/).map(x => x.trim()).filter(Boolean);
+      if (cities.length && queries.length) {
+        const busy = db().jobs.some(j => j.uid === +uid && ['queued', 'running'].includes(j.status));
+        if (!busy && Date.now() - (pl.lastAt || 0) >= Math.max(15, +pl.every || 60) * 60e3) {
+          const n = cities.length * queries.length, i = (pl.idx || 0) % n;
+          createJob(+uid, { city: cities[i % cities.length], query: queries[Math.floor(i / cities.length) % queries.length], pages: 3, expand: true });
+          pl.idx = i + 1; pl.lastAt = Date.now(); changed = true;
+        }
+        // очередь на отправку: держим до 5 горячих/тёплых лидов
+        const a = AUTO(+uid);
+        if (!a.paused) {
+          const inQ = new Set(a.queue);
+          const cand = db().leads.filter(l => l.uid === +uid && fresh(l) && canTg(l) && !inQ.has(l.id) && ['hot', 'warm'].includes(l.priority))
+            .sort((x, y) => (x.priority === y.priority ? (y.score || 0) - (x.score || 0) : x.priority === 'hot' ? -1 : 1));
+          let added = 0;
+          while (a.queue.length < 5 && cand.length && added < 5) { a.queue.push(cand.shift().id); added++; }
+          if (added) changed = true;
+        }
+      }
     }
   }
   if (changed) store.save();
@@ -628,6 +652,13 @@ on('PUT', '/api/settings', (req, res, { u, b }) => {
   const s = db().settings[u.id] || (db().settings[u.id] = {});
   if (b.ai) { const keep = s.ai?.apiKey; s.ai = { ...b.ai }; if (!b.ai.apiKey || b.ai.apiKey.startsWith('••••')) s.ai.apiKey = keep || ''; }
   if (b.goal) s.goal = Math.max(1, Math.min(+b.goal, 200));
+  if (b.pilot) s.pilot = {
+    on: !!b.pilot.on,
+    cities: String(b.pilot.cities || '').slice(0, 500),
+    queries: String(b.pilot.queries || '').slice(0, 300),
+    every: Math.max(15, Math.min(+b.pilot.every || 60, 720)),
+    idx: s.pilot?.idx || 0, lastAt: s.pilot?.lastAt || 0,
+  };
   store.save(); send(res, 200, { ok: true });
 });
 on('POST', '/api/settings/test-ai', async (req, res, { u }) => {
