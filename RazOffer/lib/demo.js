@@ -41,6 +41,8 @@ const FB = {
 };
 
 const MODELS = ['noir', 'splash', 'clean', 'resto'];
+// Версия шаблонов: при изменении шаблонов поднять — автоотправка сама пересоберёт устаревшие демо
+const VER = 2;
 
 async function build(lead, ai, cfg, opts = {}) {
   const niche = detect(lead);
@@ -61,4 +63,4 @@ function remove(url) {
   } catch {}
 }
 
-module.exports = { build, remove, MODELS };
+module.exports = { build, remove, MODELS, VER };

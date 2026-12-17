@@ -504,13 +504,15 @@ async function autoTick() {
         const id = a.queue[0], l = db().leads.find(x => x.id === id && x.uid === uid);
         if (!fresh(l)) { a.queue.shift(); store.save(); continue; }
         tries++;
-        // демо-сайт с данными бизнеса — строим ДО текста, чтобы ссылка была в первом же сообщении
-        if (!l.demoUrl) {
+        // демо-сайт с данными бизнеса — строим ДО текста; старые версии шаблонов пересобираем сами
+        if (!l.demoUrl || (l.demoVer || 0) < demo.VER) {
           try {
             const base = process.env.PUBLIC_URL || extHost || `http://localhost:${PORT}`;
             const r = await demo.build(l, ai, db().settings[uid].ai);
+            demo.remove(l.demoUrl); // подчистить прошлую версию
             l.demoUrl = base + '/d/' + r.slug;
             l.demoModel = r.model;
+            l.demoVer = demo.VER;
             store.save();
           } catch (e) { console.error('auto-demo', e.message); }
         }
@@ -630,6 +632,7 @@ on('POST', '/api/leads/:id/demo', async (req, res, { u, p, b }) => {
   demo.remove(l.demoUrl); // подчистить прошлую версию
   l.demoUrl = base + '/d/' + slug;
   l.demoModel = model;
+  l.demoVer = demo.VER;
   store.save(); send(res, 200, { url: l.demoUrl, model });
 });
 on('GET', '/api/export.csv', (req, res, { u }) => {
