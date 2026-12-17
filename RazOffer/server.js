@@ -373,7 +373,7 @@ setInterval(() => {
         const a = AUTO(+uid);
         if (!a.paused) {
           const inQ = new Set(a.queue);
-          const cand = db().leads.filter(l => l.uid === +uid && fresh(l) && canTg(l) && !inQ.has(l.id) && ['hot', 'warm'].includes(l.priority))
+          const cand = db().leads.filter(l => l.uid === +uid && fresh(l) && canTg(l) && !inQ.has(l.id) && !l.noTg && ['hot', 'warm'].includes(l.priority))
             .sort((x, y) => (x.priority === y.priority ? (y.score || 0) - (x.score || 0) : x.priority === 'hot' ? -1 : 1));
           let added = 0;
           while (a.queue.length < 5 && cand.length && added < 5) { a.queue.push(cand.shift().id); added++; }
@@ -499,34 +499,47 @@ async function autoTick() {
     for (const uid of Object.keys(db().settings || {}).map(Number)) {
       const a = db().settings[uid].auto; if (!a || !a.queue.length || a.paused) continue;
       if (Date.now() < (a.nextAt || 0) || !tg.status(uid).connected) continue; // 24/7: часы суток не ограничивают
-      const id = a.queue[0], l = db().leads.find(x => x.id === id && x.uid === uid);
-      if (!fresh(l)) { a.queue.shift(); store.save(); continue; }
-      // демо-сайт с данными бизнеса — строим ДО текста, чтобы ссылка была в первом же сообщении
-      if (!l.demoUrl) {
+      let tries = 0;
+      while (a.queue.length && tries < 4 && !a.paused) {
+        const id = a.queue[0], l = db().leads.find(x => x.id === id && x.uid === uid);
+        if (!fresh(l)) { a.queue.shift(); store.save(); continue; }
+        tries++;
+        // демо-сайт с данными бизнеса — строим ДО текста, чтобы ссылка была в первом же сообщении
+        if (!l.demoUrl) {
+          try {
+            const base = process.env.PUBLIC_URL || extHost || `http://localhost:${PORT}`;
+            const r = await demo.build(l, ai, db().settings[uid].ai);
+            l.demoUrl = base + '/d/' + r.slug;
+            l.demoModel = r.model;
+            store.save();
+          } catch (e) { console.error('auto-demo', e.message); }
+        }
+        let text;
+        try { text = await ai.message(db().settings[uid].ai, l, 'first', []); } catch (e) { text = ai.template(l, 'first'); }
+        if (!fresh(l)) { a.queue.shift(); store.save(); continue; } // пока писал ИИ, ты мог написать сам
         try {
-          const base = process.env.PUBLIC_URL || extHost || `http://localhost:${PORT}`;
-          const r = await demo.build(l, ai, db().settings[uid].ai);
-          l.demoUrl = base + '/d/' + r.slug;
-          l.demoModel = r.model;
+          const r = await tg.send(uid, l, text);
+          addMsg(l, 'out', text, 'tg', { tgId: r.id, auto: true });
+          autoLog(a, l, true, text);
+          a.queue.shift();
+          a.nextAt = Date.now() + (90 + Math.random() * 150) * 1000; // отправил — обычная пауза 1,5–4 мин
           store.save();
-        } catch (e) { console.error('auto-demo', e.message); }
-      }
-      let text;
-      try { text = await ai.message(db().settings[uid].ai, l, 'first', []); } catch (e) { text = ai.template(l, 'first'); }
-      if (!fresh(l)) { a.queue.shift(); store.save(); continue; } // пока писал ИИ, ты мог написать сам
-      try {
-        const r = await tg.send(uid, l, text);
-        addMsg(l, 'out', text, 'tg', { tgId: r.id, auto: true });
-        autoLog(a, l, true, text);
-        a.queue.shift();
-        a.nextAt = Date.now() + (90 + Math.random() * 150) * 1000; // 1,5–4 мин между сообщениями
-      } catch (e) {
-        const m = e.message || '';
-        if (/Лимит новых чатов/.test(m)) { a.nextAt = Date.now() + 60 * 60e3; if (!a.log[0] || !/Лимит/.test(a.log[0].info)) autoLog(a, null, false, 'Telegram сам ограничил новые чаты — продолжу, когда снимет'); }
-        else if (/Подожди (\d+)/.test(m)) a.nextAt = Date.now() + (+m.match(/Подожди (\d+)/)[1] + 5) * 1000;
-        else if (/просит подождать (\d+) мин/.test(m)) a.nextAt = Date.now() + (+m.match(/просит подождать (\d+) мин/)[1] + 1) * 60e3;
-        else if (/спам-ограничение|FLOOD|заблокирован в Telegram|Сессия Telegram закончилась/i.test(m)) { a.paused = true; autoLog(a, l, false, 'Telegram ограничил отправку, автоотправка на паузе: ' + m); }
-        else { a.queue.shift(); autoLog(a, l, false, m); l.note = ((l.note || '') + '\nАвтоотправка: ' + m).trim(); a.nextAt = Date.now() + 20e3; }
+          break;
+        } catch (e) {
+          const m = e.message || '';
+          if (/Лимит новых чатов/.test(m)) { a.nextAt = Date.now() + 60 * 60e3; if (!a.log[0] || !/Лимит/.test(a.log[0].info)) autoLog(a, null, false, 'Telegram сам ограничил новые чаты — продолжу, когда снимет'); store.save(); break; }
+          else if (/Подожди (\d+)/.test(m)) { a.nextAt = Date.now() + (+m.match(/Подожди (\d+)/)[1] + 5) * 1000; store.save(); break; }
+          else if (/просит подождать (\d+) мин/.test(m)) { a.nextAt = Date.now() + (+m.match(/просит подождать (\d+) мин/)[1] + 1) * 60e3; store.save(); break; }
+          else if (/спам-ограничение|FLOOD|заблокирован в Telegram|Сессия Telegram закончилась/i.test(m)) { a.paused = true; autoLog(a, l, false, 'Telegram ограничил отправку, автоотправка на паузе: ' + m); store.save(); break; }
+          else {
+            // не смог написать этому лиду — таймер не запускаем, сразу берём следующего
+            a.queue.shift();
+            autoLog(a, l, false, m);
+            l.note = ((l.note || '') + '\nАвтоотправка: ' + m).trim();
+            if (/не найдена в Telegram/.test(m)) l.noTg = now(); // чтобы автопилот не ставил его снова
+            store.save();
+          }
+        }
       }
       store.save();
     }
