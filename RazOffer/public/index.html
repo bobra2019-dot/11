@@ -43,8 +43,8 @@
 <div id="login" class="relative z-10 hidden h-full items-center justify-center p-6">
   <form id="loginForm" class="card page w-full max-w-sm p-8">
     <div class="mb-8 flex items-center gap-3">
-      <div class="flex size-11 items-center justify-center rounded-2xl bg-(--acc) text-black"><svg class="ic size-6"><use href="#i-bolt"/></svg></div>
-      <div><div class="text-xl font-bold tracking-tight">RazOffer</div><div class="text-xs text-zinc-500">Поиск клиентов без сайта</div></div>
+      <div class="flex size-11 items-center justify-center rounded-2xl text-black" style="background:linear-gradient(135deg,var(--acc),#ff9ecb)"><svg class="ic size-6"><use href="#i-bolt"/></svg></div>
+      <div><div class="text-xl font-bold tracking-tight">RazOffer</div><div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Поиск клиентов без сайта</div></div>
     </div>
     <label class="lbl">Ключ доступа</label>
     <input id="keyIn" class="inp mb-4 font-mono uppercase tracking-wider" placeholder="RZ-XXXX-XXXX-XXXX" autocomplete="off">
@@ -55,15 +55,15 @@
 
 <!-- Приложение -->
 <div id="app" class="relative z-10 hidden h-full">
-  <aside class="card m-3 mr-0 hidden w-60 md:flex shrink-0 flex-col p-3">
-    <div class="mb-6 flex items-center gap-2.5 px-2 pt-2">
-      <div class="flex size-9 items-center justify-center rounded-xl bg-(--acc) text-black"><svg class="ic"><use href="#i-bolt"/></svg></div>
-      <div class="text-lg font-bold tracking-tight">RazOffer</div>
+  <aside class="m-3 mr-0 hidden w-[236px] shrink-0 flex-col overflow-hidden rounded-2xl border border-white/[.08] bg-zinc-950/75 backdrop-blur-xl md:flex">
+    <div class="flex items-center gap-2.5 border-b border-white/[.07] px-4 py-4">
+      <div class="flex size-9 items-center justify-center rounded-xl text-black" style="background:linear-gradient(135deg,var(--acc),#ff9ecb)"><svg class="ic"><use href="#i-bolt"/></svg></div>
+      <div><div class="text-[15px] font-bold leading-tight tracking-tight">RazOffer</div><div class="text-[10px] font-semibold uppercase tracking-widest text-zinc-500">Lead CRM</div></div>
     </div>
-    <nav id="nav" class="flex flex-col gap-1"></nav>
-    <div class="mt-auto border-t border-white/10 px-2 pt-3">
-      <div id="meName" class="truncate text-sm"></div>
-      <div id="meRole" class="text-xs text-zinc-500"></div>
+    <nav id="nav" class="flex-1 overflow-y-auto p-2.5"></nav>
+    <div class="border-t border-white/[.07] px-4 py-3">
+      <div id="meName" class="truncate text-sm font-medium"></div>
+      <div id="meRole" class="truncate text-xs text-zinc-500"></div>
     </div>
   </aside>
   <main id="main" class="h-full min-w-0 flex-1 overflow-y-auto pt-[env(safe-area-inset-top)] md:p-3"><div id="view" class="mx-auto max-w-6xl p-4 pb-28 md:p-5"></div></main>

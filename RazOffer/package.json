@@ -4,10 +4,15 @@
   "version": "1.1.0",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "build:css": "tailwindcss -i tailwind.input.css -o public/app.css --minify"
   },
   "dependencies": {
     "qrcode": "1.5.4",
     "telegram": "2.26.22"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
   }
 }

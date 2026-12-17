@@ -56,9 +56,16 @@ function logout() { api('/api/logout', { method: 'POST' }).catch(() => {}); loca
 // ---------- навигация ----------
 const PAGES = [['today', 'Сегодня', 'sun'], ['search', 'Поиск', 'search'], ['leads', 'Лиды', 'users'], ['map', 'Карта', 'map'], ['help', 'Помощь', 'help'], ['settings', 'Настройки', 'gear']];
 function renderNav() {
-  const P = ME.role === 'admin' ? [...PAGES, ['keys', 'Ключи доступа', 'key']] : PAGES;
-  $('#nav').innerHTML = P.map(([k, t, i]) => `<a class="nav" data-r="${k}" href="#${k}">${ic(i)}${t}</a>`).join('');
-  $('#mnav').innerHTML = P.map(([k, t, i]) => `<a class="mnav" data-r="${k}" href="#${k}">${ic(i)}<span>${t.split(' ')[0]}</span></a>`).join('');
+  const flat = ME.role === 'admin' ? [...PAGES, ['keys', 'Ключи', 'key']] : PAGES;
+  const groups = [
+    ['Работа', PAGES.slice(0, 4)],
+    ['Ещё', PAGES.slice(4)],
+    ...(ME.role === 'admin' ? [['Админ', [['keys', 'Ключи доступа', 'key']]]] : []),
+  ];
+  $('#nav').innerHTML = groups.map(([g, items]) => `
+    <div class="mb-1 mt-3 px-3 text-[10px] font-semibold uppercase tracking-widest text-zinc-600 first:mt-0">${g}</div>
+    ${items.map(([k, t, i]) => `<a class="nav" data-r="${k}" href="#${k}">${ic(i)}${t}</a>`).join('')}`).join('');
+  $('#mnav').innerHTML = flat.map(([k, t, i]) => `<a class="mnav" data-r="${k}" href="#${k}">${ic(i)}<span>${t.split(' ')[0]}</span></a>`).join('');
 }
 // новые ответы из Telegram: точка на «Сегодня» и уведомление
 async function pollUnread() {
@@ -80,23 +87,28 @@ function go(r) {
 }
 addEventListener('hashchange', () => go(location.hash.slice(1)));
 const view = (html) => { $('#view').innerHTML = `<div class="page">${html}</div>`; };
-const head = (t, sub, right = '') => `<div class="mb-5 flex flex-wrap items-end justify-between gap-3 md:mb-6"><div><h1 class="text-2xl md:text-3xl font-bold tracking-tight">${t}</h1>${sub ? `<p class="mt-1 text-sm text-zinc-400">${sub}</p>` : ''}</div>${right}</div>`;
+const head = (t, sub, right = '') => `<div class="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-white/[.07] pb-3.5 md:mb-5"><div><h1 class="text-xl font-bold tracking-tight md:text-2xl">${t}</h1>${sub ? `<p class="mt-0.5 text-xs text-zinc-500">${sub}</p>` : ''}</div>${right ? `<div class="flex flex-wrap items-center gap-2">${right}</div>` : ''}</div>`;
 
 // ---------- Сегодня ----------
 async function today() {
   const d = await api('/api/today');
   if (route !== 'today') return;
   const pct = Math.min(100, Math.round(d.sent / d.goal * 100));
-  const list = (title, items, hint, empty) => `<div class="card p-5"><div class="mb-3 flex items-center gap-2 text-sm font-semibold">${title} <span class="text-zinc-500">${items.length}</span> ${tip(hint)}</div>
-    ${items.length ? items.slice(0, 8).map(l => `<button onclick="openLead(${l.id})" class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-white/5"><div class="min-w-0"><div class="flex items-center gap-2 truncate text-sm">${l.unread ? '<i class="size-2 shrink-0 rounded-full bg-sky-400"></i>' : ''}${esc(l.name)}</div><div class="truncate text-xs text-zinc-500">${esc(l.rubrics.join(', '))} · ${esc(l.cityName)}</div></div>${pri(l.priority)}</button>`).join('') : `<p class="px-3 py-2 text-sm text-zinc-500">${empty}</p>`}</div>`;
-  const stat = (n, t) => `<div class="card p-4 md:p-5"><div class="text-2xl font-bold md:text-3xl">${n}</div><div class="mt-1 text-xs text-zinc-400">${t}</div></div>`;
-  view(`${head('Сегодня', new Date().toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' }))}
-  <div class="mb-4 grid grid-cols-3 gap-3 md:grid-cols-[1.3fr_1fr_1fr_1fr] md:gap-4">
-    <div class="card col-span-3 flex items-center gap-5 p-5 md:col-span-1">
-      <div class="relative size-20 shrink-0 rounded-full" style="background:conic-gradient(var(--acc) ${pct}%,rgba(255,255,255,.08) 0)"><div class="absolute inset-[5px] flex items-center justify-center rounded-full bg-black text-lg font-bold">${d.sent}/${d.goal}</div></div>
-      <div><div class="text-sm font-semibold">Цель на день</div><div class="mt-1 text-xs text-zinc-400">Сообщений отправлено сегодня. Цель меняется в настройках.</div></div>
+  const list = (title, items, hint, empty) => `<div class="card p-4"><div class="sec">${title} <span class="text-zinc-400">${items.length}</span> ${tip(hint)}</div>
+    ${items.length ? items.slice(0, 8).map(l => `<button onclick="openLead(${l.id})" class="flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition hover:bg-white/[.06]"><div class="min-w-0"><div class="flex items-center gap-2 truncate text-sm">${l.unread ? '<i class="size-2 shrink-0 rounded-full bg-sky-400"></i>' : ''}${esc(l.name)}</div><div class="truncate text-xs text-zinc-500">${esc(l.rubrics.join(', '))} · ${esc(l.cityName)}</div></div>${pri(l.priority)}</button>`).join('') : `<p class="px-3 py-2 text-sm text-zinc-500">${empty}</p>`}</div>`;
+  const kpi = (v, t, s) => `<div class="card kpi p-4"><div class="k">${t}</div><div class="v">${v}</div>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+  const FUN = [['new', 'Новые', 'text-zinc-100'], ['written', 'Написал', 'text-sky-300'], ['replied', 'Ответили', 'text-(--acc)'], ['meeting', 'Созвон', 'text-violet-300'], ['client', 'Клиенты', 'text-emerald-300']];
+  view(`${head('Сегодня', new Date().toLocaleDateString('ru', { weekday: 'long', day: 'numeric', month: 'long' }), `<a class="btn" href="#search">${ic('search')}Новый поиск</a>`)}
+  <div class="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+    <div class="card col-span-2 flex items-center gap-4 p-4 md:col-span-1">
+      <div class="relative size-16 shrink-0 rounded-full" style="background:conic-gradient(var(--acc) ${pct}%,rgba(255,255,255,.08) 0)"><div class="absolute inset-[5px] flex items-center justify-center rounded-full bg-black text-sm font-bold">${d.sent}/${d.goal}</div></div>
+      <div><div class="kpi"><div class="k">Цель на день</div></div><div class="mt-1 text-xs leading-relaxed text-zinc-400">Сообщений сегодня. Меняется в настройках.</div></div>
     </div>
-    ${stat(d.total, 'Всего лидов')}${stat(d.counts.replied + d.counts.meeting, 'В диалоге')}${stat(d.counts.client, 'Клиентов')}
+    ${kpi(d.total, 'Всего лидов', `+${d.newToday} сегодня`)}${kpi(d.counts.replied + d.counts.meeting, 'В диалоге')}${kpi(d.counts.client, 'Клиентов')}
+  </div>
+  <div class="card mb-4 p-4">
+    <div class="sec">Воронка ${tip('Клик по этапу откроет лиды этого статуса.')}</div>
+    <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">${FUN.map(([k, label, cls]) => `<a href="#leads?status=${k}" class="group rounded-lg border border-white/[.07] bg-white/[.02] px-2 py-3 text-center transition hover:border-white/20 hover:bg-white/[.05]"><div class="text-xl font-bold ${cls}">${d.counts[k]}</div><div class="mt-0.5 text-[11px] text-zinc-500 transition group-hover:text-zinc-300">${label}</div></a>`).join('')}</div>
   </div>
   <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
     ${list('Ответили — ответь', d.replied, 'Компании, которые написали в ответ. Отвечай в первую очередь.', 'Пока никто не ответил')}
@@ -130,9 +142,9 @@ async function search() {
     <div class="flex flex-wrap gap-1.5 md:col-span-4">${SPHERES.map(s => `<button type="button" class="chip cursor-pointer hover:bg-white/10" onclick="$('#sQ').value='${s}'">${s}</button>`).join('')}</div>
   </form>
   <div id="presets" class="mb-6 grid gap-3"></div>
-  <div class="mb-3 text-sm font-semibold text-zinc-300">Задачи</div><div id="jobs" class="grid gap-3"></div>
+  <div class="sec">Задачи</div><div id="jobs" class="grid gap-3"></div>
   <div class="card mt-6 p-4">
-    <div class="mb-2 flex items-center gap-2 text-sm font-semibold">${ic('down')} Импорт своего списка ${tip('CSV или TXT, разделитель ; или , : Название;Адрес;Телефон;Сайт. Первая строка с заголовками необязательна. До 300 строк: каждую найдём в 2ГИС, дособерём контакты, проверим сайт и посчитаем приоритет. Дубли пропускаются.')}</div>
+    <div class="sec">${ic('down')} Импорт своего списка ${tip('CSV или TXT, разделитель ; или , : Название;Адрес;Телефон;Сайт. Первая строка с заголовками необязательна. До 300 строк: каждую найдём в 2ГИС, дособерём контакты, проверим сайт и посчитаем приоритет. Дубли пропускаются.')}</div>
     <div class="flex flex-wrap gap-2">
       <input id="imCity" class="inp !w-44" list="cities" placeholder="Город" value="Нижний Новгород">
       <input id="imFile" type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
@@ -188,7 +200,7 @@ async function presets() {
   const el = $('#presets'); if (!el || route !== 'search') return;
   let P; try { P = await api('/api/presets'); } catch { return; }
   if (route !== 'search' || !$('#presets')) return;
-  $('#presets').innerHTML = P.length ? `<div class="mb-1 text-sm font-semibold text-zinc-300">Сохранённые поиски ${tip('Сохранный поиск можно запустить руками или включить авто: раз в день, 9:00–21:00, сервер сам перезапустит его и добавит только новых компаний.')}</div>` + P.map(p => `
+  $('#presets').innerHTML = P.length ? `<div class="sec">Сохранённые поиски ${tip('Сохранённый поиск можно запустить руками или включить авто: раз в день, 9:00–21:00, сервер сам перезапустит его и добавит только новых компаний.')}</div>` + P.map(p => `
     <div class="card flex flex-wrap items-center justify-between gap-3 p-4">
       <div class="min-w-0"><div class="flex flex-wrap items-center gap-2 text-sm font-semibold">${esc(p.query)} · ${esc(p.cityName)}
         <span class="chip">${p.pages} стр.${p.source === 'osm' ? ' · OSM' : ''}</span>
@@ -207,13 +219,14 @@ async function presetDel(id) { if (!confirm('Удалить сохранённы
 async function jobs() {
   const J = await api('/api/jobs'); if (route !== 'search') return;
   const S = { queued: 'В очереди', running: 'Идёт сбор', done: 'Готово', error: 'Ошибка', cancel: 'Остановка…', cancelled: 'Остановлено' };
+  const SC = { queued: 'text-zinc-400', running: 'text-sky-300', done: 'text-emerald-300', error: 'text-red-300', cancel: 'text-amber-300', cancelled: 'text-zinc-500' };
   $('#jobs').innerHTML = J.length ? J.map(j => {
     const all = j.expect || Math.min(j.total || 0, (j.pages || j.maxPages) * 12 * (j.queries?.length || 1)) || j.maxPages * 12;
     const pct = Math.min(100, Math.round(j.seen / (all || 1) * 100));
     const imp = j.kind === 'import';
     const title = imp ? `Импорт · ${esc(j.cityName)}` : `${esc(j.query)}${(j.queries?.length || 1) > 1 ? ` <span class="text-zinc-400">+${j.queries.length - 1} варианта</span>` : ''} · ${esc(j.cityName)}${j.source === 'osm' ? ' <span class="text-sky-300">OSM</span>' : ''}`;
     return `<div class="card p-4"><div class="flex items-center justify-between gap-3"><div class="min-w-0"><div class="truncate text-sm font-semibold">${title}</div>
-      <div class="mt-0.5 text-xs text-zinc-400">${S[j.status]} · проверено ${j.seen} из ~${all} · новых ${j.added} · горячих <span class="text-rose-300">${j.hot}</span>${j.dupes ? ' · уже были ' + j.dupes : ''}${j.excluded ? ' · исключено ' + j.excluded : ''}${j.error ? ' · <span class="text-red-300">' + esc(j.error) + '</span>' : ''}</div></div>
+      <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-400"><span class="pill ${SC[j.status] || ''}"><i class="size-1.5 rounded-full bg-current"></i>${S[j.status]}</span><span>проверено ${j.seen} из ~${all}</span><span>· новых ${j.added}</span><span>· горячих <span class="text-rose-300">${j.hot}</span></span>${j.dupes ? `<span>· уже были ${j.dupes}</span>` : ''}${j.excluded ? `<span>· исключено ${j.excluded}</span>` : ''}${j.error ? `<span class="text-red-300">· ${esc(j.error)}</span>` : ''}</div></div>
       <div class="flex shrink-0 gap-2">${['queued', 'running'].includes(j.status) ? `<button class="btn" onclick="cancelJob(${j.id})">Стоп</button>` : ''}<a class="btn" href="#leads?job=${j.id}">Лиды</a></div></div>
       <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full bg-(--acc) transition-all duration-700 ${j.status === 'running' ? 'animate-pulse' : ''}" style="width:${j.status === 'done' ? 100 : pct}%"></div></div></div>`;
   }).join('') : '<div class="card p-5 text-sm text-zinc-500">Задач пока нет. Выбери город и сферу и нажми «Найти».</div>';
@@ -224,21 +237,33 @@ async function cancelJob(id) { await api(`/api/jobs/${id}/cancel`, { method: 'PO
 let F = { status: '', priority: '', site: '', q: '', job: '', contact: '', sort: '', shared: '' };
 async function leads(r) {
   const qs = new URLSearchParams(r.split('?')[1] || ''); F.job = qs.get('job') || '';
-  view(`${head('Лиды', 'Сортировка по приоритету: сверху самые перспективные', `<a class="btn" href="/api/export.csv" onclick="return exportCsv(event)">${ic('down')}Excel (CSV)</a>`)}
+  if (qs.get('status') !== null) F.status = qs.get('status');
+  view(`${head('Лиды', 'Воронка: новый → написал → ответил → созвон → клиент', `<a class="btn" href="/api/export.csv" onclick="return exportCsv(event)">${ic('down')}Excel (CSV)</a>`)}
   <div id="autoBox"></div>
-  <div id="tabs" class="mb-3 flex flex-wrap gap-1.5"></div>
-  <div class="card mb-4 grid grid-cols-1 gap-3 p-3 md:grid-cols-2 xl:grid-cols-[1fr_165px_165px_175px_160px]">
-    <input id="fq" class="inp" placeholder="Поиск по названию, адресу, сфере" value="${esc(F.q)}">
-    <select id="fp" class="inp"><option value="">Любой приоритет</option>${Object.entries(PRI).map(([k, v]) => `<option value="${k}" ${F.priority === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
-    <select id="fs" class="inp"><option value="">Любой сайт</option>${Object.entries(SITE).map(([k, v]) => `<option value="${k}" ${F.site === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
-    <select id="fc" class="inp"><option value="">Любой контакт</option><option value="phone" ${F.contact === 'phone' ? 'selected' : ''}>С телефоном</option><option value="mess" ${F.contact === 'mess' ? 'selected' : ''}>Мессенджеры</option><option value="none" ${F.contact === 'none' ? 'selected' : ''}>Без контактов</option></select>
-    <select id="fx" class="inp"><option value="">По баллам</option><option value="newest" ${F.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="reviews" ${F.sort === 'reviews' ? 'selected' : ''}>По отзывам</option></select>
-    <label class="flex cursor-pointer items-center gap-2 self-center text-sm text-zinc-400" title="Эти же компании уже собраны под другим ключом — дублировать не нужно"><input id="fsh" type="checkbox" class="size-4 accent-(--acc)" ${F.shared ? 'checked' : ''}> ↺ Только у коллег</label>
+  <div class="sticky top-0 z-20 mb-4 bg-zinc-950/90 py-2 backdrop-blur-xl">
+    <div id="tabs" class="mb-2.5 flex flex-wrap gap-1.5"></div>
+    <div class="card grid grid-cols-1 gap-2.5 p-2.5 shadow-xl shadow-black/40 md:grid-cols-2 xl:grid-cols-[1fr_160px_160px_170px_155px]">
+      <input id="fq" class="inp" placeholder="Поиск по названию, адресу, сфере" value="${esc(F.q)}">
+      <select id="fp" class="inp"><option value="">Любой приоритет</option>${Object.entries(PRI).map(([k, v]) => `<option value="${k}" ${F.priority === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+      <select id="fs" class="inp"><option value="">Любой сайт</option>${Object.entries(SITE).map(([k, v]) => `<option value="${k}" ${F.site === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+      <select id="fc" class="inp"><option value="">Любой контакт</option><option value="phone" ${F.contact === 'phone' ? 'selected' : ''}>С телефоном</option><option value="mess" ${F.contact === 'mess' ? 'selected' : ''}>Мессенджеры</option><option value="none" ${F.contact === 'none' ? 'selected' : ''}>Без контактов</option></select>
+      <select id="fx" class="inp"><option value="">По баллам</option><option value="newest" ${F.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="reviews" ${F.sort === 'reviews' ? 'selected' : ''}>По отзывам</option></select>
+      <label class="flex cursor-pointer items-center gap-2 self-center whitespace-nowrap text-[13px] text-zinc-400" title="Эти же компании уже собраны под другим ключом — дублировать не нужно"><input id="fsh" type="checkbox" class="size-4 accent-(--acc)" ${F.shared ? 'checked' : ''}> ↺ Только у коллег</label>
+    </div>
   </div>
   ${F.job ? `<div class="mb-3 text-xs text-zinc-400">Показаны лиды одной задачи · <a class="text-(--acc) underline" href="#leads">показать все</a></div>` : ''}
-  <div class="card overflow-hidden"><table class="w-full text-sm"><thead class="border-b border-white/10 text-left text-xs text-zinc-500"><tr>
-    <th class="w-10 p-3 pr-0"><input type="checkbox" id="selAll" class="size-4 cursor-pointer accent-(--acc)" title="Выбрать всех новых" onclick="selAll(this.checked)"></th><th class="p-3 font-medium">Компания</th><th class="p-3 font-medium">Приоритет ${tip('Баллы за: нет сайта, шаблон вместо сайта, неработающий сайт, много отзывов, мессенджеры, рейтинг. Минус — свой сайт, сети, нет контактов.')}</th>
-    <th class="hidden p-3 font-medium md:table-cell">Сайт</th><th class="hidden p-3 font-medium md:table-cell">Контакты</th><th class="hidden p-3 font-medium sm:table-cell">Статус</th></tr></thead><tbody id="tb"></tbody></table></div>`);
+  <div class="card overflow-hidden">
+    <div class="max-h-[65vh] overflow-auto md:max-h-[calc(100vh-340px)]">
+      <table class="tbl"><thead><tr>
+        <th class="w-10"><input type="checkbox" id="selAll" class="size-4 cursor-pointer accent-(--acc)" title="Выбрать всех новых" onclick="selAll(this.checked)"></th>
+        <th>Компания</th>
+        <th class="w-32">Статус</th>
+        <th class="w-32">Приоритет ${tip('Баллы за: нет сайта, шаблон вместо сайта, неработающий сайт, много отзывов, мессенджеры, рейтинг. Минус — свой сайт, сети, нет контактов.')}</th>
+        <th class="hidden w-36 md:table-cell">Сайт</th>
+        <th class="hidden w-32 md:table-cell">Контакты</th>
+      </tr></thead><tbody id="tb"></tbody></table>
+    </div>
+  </div>`);
   let t; $('#fq').oninput = e => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value; loadLeads(); }, 250); };
   $('#fp').onchange = e => { F.priority = e.target.value; loadLeads(); };
   $('#fs').onchange = e => { F.site = e.target.value; loadLeads(); };
@@ -253,15 +278,16 @@ async function loadLeads() {
   LEADS = F.status ? all.filter(l => l.status === F.status) : all;
   const cnt = s => all.filter(l => l.status === s).length;
   $('#tabs').innerHTML = [['', 'Все', all.length], ...Object.entries(ST).map(([k, v]) => [k, v, cnt(k)])].map(([k, v, n]) =>
-    `<button class="chip cursor-pointer px-3 py-1 text-sm transition ${F.status === k ? 'border-transparent bg-(--acc) text-black' : 'hover:bg-white/10'}" onclick="F.status='${k}';loadLeads()">${v} <span class="opacity-60">${n}</span></button>`).join('');
+    `<button class="seg ${F.status === k ? 'on' : ''}" onclick="F.status='${k}';loadLeads()">${v} <b>${n}</b></button>`).join('');
   const C = l => { const c = l.contacts; return [c.phones.length && ic('phone', 'size-4'), (c.tg.length || c.wa.length) && ic('chat', 'size-4 text-(--acc)'), c.vk.length && '<b class="text-[11px]">VK</b>', c.emails.length && ic('mail', 'size-4')].filter(Boolean).join(''); };
-  $('#tb').innerHTML = LEADS.length ? LEADS.slice(0, 500).map(l => `<tr onclick="openLead(${l.id})" class="cursor-pointer border-b border-white/5 transition last:border-0 hover:bg-white/5">
-    <td class="w-10 p-3 pr-0" onclick="event.stopPropagation()">${l.status === 'new' ? `<input type="checkbox" class="sel size-4 cursor-pointer accent-(--acc)" value="${l.id}" ${SEL.has(l.id) ? 'checked' : ''} onchange="selOne(${l.id}, this.checked)">` : ''}</td>
-    <td class="max-w-0 p-3"><div class="truncate font-medium">${esc(l.name)}</div><div class="truncate text-xs text-zinc-500">${esc(l.rubrics.slice(0, 2).join(', '))} · ${esc(l.cityName)}${l.reviews ? ` · ★ ${l.rating} (${l.reviews})` : ''}${l.shared ? ` <span class="text-amber-400" title="Эту компанию уже собрал коллега — пригодится, если он её уже обработал">↺ ${esc(l.shared)}</span>` : ''}</div></td>
-    <td class="w-24 p-3 md:w-32">${pri(l.priority)} <span class="ml-1 text-xs text-zinc-500">${l.score}</span></td>
-    <td class="hidden w-36 p-3 text-xs md:table-cell ${SITE[siteOf(l)][1]}">${SITE[siteOf(l)][0]}</td>
-    <td class="hidden w-32 p-3 md:table-cell"><div class="flex items-center gap-2 text-zinc-400">${C(l) || '<span class="text-xs text-zinc-600">—</span>'}</div></td>
-    <td class="hidden w-32 p-3 text-xs sm:table-cell ${ST_C[l.status]}">${ST[l.status]}${l.nextAt && l.status === 'written' ? `<div class="text-zinc-500">дожать ${date(l.nextAt)}</div>` : ''}</td></tr>`).join('')
+  const pill = k => `<span class="pill ${ST_C[k]}"><i class="size-1.5 rounded-full bg-current"></i>${ST[k]}</span>`;
+  $('#tb').innerHTML = LEADS.length ? LEADS.slice(0, 500).map(l => `<tr onclick="openLead(${l.id})" class="group cursor-pointer">
+    <td class="w-10" onclick="event.stopPropagation()">${l.status === 'new' ? `<input type="checkbox" class="sel size-4 cursor-pointer accent-(--acc)" value="${l.id}" ${SEL.has(l.id) ? 'checked' : ''} onchange="selOne(${l.id}, this.checked)">` : ''}</td>
+    <td class="min-w-48"><div class="flex items-center gap-2 truncate font-medium">${l.unread ? '<i class="size-2 shrink-0 rounded-full bg-sky-400"></i>' : ''}${esc(l.name)}${l.shared ? `<span class="text-amber-400/90" title="Эту компанию уже собрал коллега — пригодится, если он её уже обработал">↺</span>` : ''}</div><div class="truncate text-xs text-zinc-500">${esc(l.rubrics.slice(0, 2).join(', '))} · ${esc(l.cityName)}${l.reviews ? ` · ★ ${l.rating} (${l.reviews})` : ''}</div></td>
+    <td class="w-32">${pill(l.status)}${l.nextAt && l.status === 'written' ? `<div class="mt-1 text-[11px] text-zinc-500">дожать ${date(l.nextAt)}</div>` : ''}</td>
+    <td class="w-32 whitespace-nowrap">${pri(l.priority)}<span class="ml-1.5 rounded bg-white/[.06] px-1.5 py-px font-mono text-[10px] text-zinc-400">${l.score}</span></td>
+    <td class="hidden w-36 text-xs md:table-cell ${SITE[siteOf(l)][1]}">${SITE[siteOf(l)][0]}</td>
+    <td class="hidden w-32 md:table-cell"><div class="flex items-center gap-2 text-zinc-400">${C(l) || '<span class="text-xs text-zinc-600">—</span>'}</div></td></tr>`).join('')
     : `<tr><td colspan="6" class="p-8 text-center text-zinc-500">Ничего не найдено. ${F.status || F.q || F.priority || F.site || F.contact || F.shared ? 'Попробуй сбросить фильтры.' : 'Запусти поиск во вкладке «Поиск».'}</td></tr>`;
 }
 // ---------- Автоотправка ----------
@@ -623,7 +649,7 @@ async function keys() {
     <div><div class="lbl">Кому</div><input id="kn" class="inp" placeholder="Имя или ник"></div>
     <div><div class="lbl">Срок</div><select id="kd" class="inp"><option value="7">7 дней</option><option value="30" selected>30 дней</option><option value="90">90 дней</option><option value="365">1 год</option><option value="0">Бессрочно</option></select></div>
     <button class="btn-acc h-[42px]">${ic('key')}Создать ключ</button></form>
-  <div class="card overflow-x-auto"><table class="w-full min-w-[640px] text-sm"><thead class="border-b border-white/10 text-left text-xs text-zinc-500"><tr><th class="p-3 font-medium">Кто</th><th class="p-3 font-medium">Ключ</th><th class="p-3 font-medium">Срок</th><th class="p-3 font-medium">Лидов</th><th class="p-3"></th></tr></thead>
+  <div class="card overflow-x-auto"><table class="tbl w-full min-w-[640px]"><thead><tr><th>Кто</th><th>Ключ</th><th>Срок</th><th>Лидов</th><th></th></tr></thead>
   <tbody>${K.map(k => { const exp = k.expires && k.expires < Date.now(); return `<tr class="border-b border-white/5 last:border-0">
     <td class="p-3"><div class="font-medium">${esc(k.name)}</div><div class="text-xs text-zinc-500">${k.role === 'admin' ? 'админ' : k.lastLogin ? 'заходил ' + date(k.lastLogin) : 'ещё не входил'}</div></td>
     <td class="p-3"><button class="flex cursor-pointer items-center gap-2 font-mono text-xs text-zinc-300 hover:text-white" onclick="copy('${k.key}')">${k.key}${ic('copy', 'size-3.5')}</button></td>
