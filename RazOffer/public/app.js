@@ -303,7 +303,7 @@ function selBar() {
 async function autoStart(btn) {
   const s = await api('/api/auto');
   if (!s.tg) return toast('Сначала подключи Telegram: Настройки → Telegram', 1);
-  if (!confirm(`Написать ${SEL.size} компаниям автоматически?\n\n• Текст каждому пишет ИИ (или шаблон, если ИИ не ответит)\n• Отправка по одному раз в 1,5–4 минуты, только 10:00–19:00 МСК\n• Не больше ${s.limit} новых чатов в день (защита от бана)\n• Компании без Telegram и мобильного номера пропускаются\n\nОстановить можно в любой момент.`)) return;
+  if (!confirm(`Написать ${SEL.size} компаниям автоматически?\n\n• Текст каждому пишет ИИ (или шаблон, если ИИ не ответит)\n• Отправка по одному раз в 1,5–4 минуты, круглосуточно (24/7)\n• Не больше ${s.limit} новых чатов в день (защита от бана)\n• Компании без Telegram и мобильного номера пропускаются\n\nОстановить можно в любой момент.`)) return;
   btn.disabled = true;
   try { const r = await api('/api/auto', { method: 'POST', body: { ids: [...SEL] } }); toast(`В очередь: ${r.added}${r.skipped ? ` · пропущено ${r.skipped} (нет Telegram/мобильного или уже писал)` : ''}`); SEL.clear(); selBar(); document.querySelectorAll('.sel').forEach(c => c.checked = false); $('#selAll') && ($('#selAll').checked = false); autoBox(); }
   catch (e) { toast(esc(e.message), 1); btn.disabled = false; }
@@ -313,7 +313,7 @@ async function autoBox() {
   let s; try { s = await api('/api/auto'); } catch { return; }
   if (!$('#autoBox')) return;
   const mins = s.nextAt > Date.now() ? Math.ceil((s.nextAt - Date.now()) / 60e3) : 0;
-  const state = !s.queue ? 'Очередь пуста' : s.paused ? 'На паузе' : !s.tg ? 'Ждёт подключения Telegram' : !s.workHours ? 'Ждёт рабочего времени (10:00–19:00 МСК)' : s.sentToday >= s.limit ? 'Дневной лимит исчерпан — продолжу завтра' : mins ? `Следующее сообщение через ~${mins} мин` : 'Отправляю…';
+  const state = !s.queue ? 'Очередь пуста' : s.paused ? 'На паузе' : !s.tg ? 'Ждёт подключения Telegram' : s.sentToday >= s.limit ? 'Дневной лимит исчерпан — продолжу завтра' : mins ? `Следующее сообщение через ~${mins} мин` : 'Отправляю…';
   el.innerHTML = (s.queue || s.log.length) ? `<div class="card mb-4 space-y-3 p-4">
     <div class="flex flex-wrap items-center justify-between gap-2"><div class="min-w-0 flex-1"><div class="flex items-center gap-2 text-sm font-semibold">${ic('bolt')}Автоотправка ${tip('RazOffer сам пишет и отправляет первое сообщение выбранным лидам через твой Telegram. Если ты напишешь лиду вручную, он выпадет из очереди.')}</div>
     <div class="mt-0.5 text-xs break-words text-zinc-400">В очереди: <b class="text-zinc-200">${s.queue}</b> · новых чатов сегодня: ${s.sentToday}/${s.limit} · ${state}</div>${s.names.length ? `<div class="mt-0.5 truncate text-xs text-zinc-500">Дальше: ${s.names.map(esc).join(', ')}</div>` : ''}</div>
@@ -393,7 +393,7 @@ async function openLead(id) {
       <div><div class="lbl">Напомнить ${tip('Когда вернуться к компании. Ставится само: через 2 дня после твоего сообщения.')}</div><input type="datetime-local" class="inp [color-scheme:dark]" value="${nextVal}" onchange="patchLead(${l.id},{nextAt:this.value?new Date(this.value).getTime():null})"></div>
       <div><div class="lbl">Владелец / ЛПР</div><input class="inp" value="${esc(l.owner)}" placeholder="Имя, если узнал" onchange="patchLead(${l.id},{owner:this.value})"></div>
       <div class="field-demo"><div class="lbl">Демо-сайт ${tip('Демо-страница собирается из данных компании: название, адрес, услуги и цены. Выбери модель оформления — тёмная, яркая или светлая. Ссылка уходит в первом сообщении при автоотправке.')}</div>
-        <div class="flex gap-1 mb-2">${[['noir', 'Тёмная'], ['splash', 'Яркая'], ['clean', 'Светлая']].map(([m, t]) => `<button class="chip ${l.demoModel === m ? 'on' : ''}" data-m="${m}" onclick="pickModel(this)">${t}</button>`).join('')}</div>
+        <div class="flex gap-1 mb-2 flex-wrap">${[['noir', 'Тёмная'], ['splash', 'Яркая'], ['clean', 'Светлая'], ['resto', 'Ресторан']].map(([m, t]) => `<button class="chip ${l.demoModel === m ? 'on' : ''}" data-m="${m}" onclick="pickModel(this)">${t}</button>`).join('')}</div>
         ${l.demoUrl ? `<div class="flex gap-2"><a class="btn flex-1 truncate" target="_blank" href="${esc(l.demoUrl)}">Открыть</a><button class="btn !px-3" onclick="copy('${esc(l.demoUrl)}')">${ic('copy')}</button><button class="btn !px-3" title="Пересоздать в выбранной модели" onclick="makeDemo(${l.id},this)">${ic('spark')}</button></div>` : `<button class="btn w-full" onclick="makeDemo(${l.id},this)">${ic('spark')}Сделать демо</button>`}</div>
     </div>
     <div><div class="lbl">Заметка</div><textarea class="inp min-h-16" placeholder="Что важно помнить" onchange="patchLead(${l.id},{note:this.value})">${esc(l.note)}</textarea></div>
@@ -453,7 +453,7 @@ async function makeDemo(id, btn) {
   btn.disabled = true; btn.innerHTML = 'Делаю…';
   try {
     const r = await api(`/api/leads/${id}/demo`, { method: 'POST', body: { model } });
-    toast('Демо готово — ' + ({ noir: 'тёмная', splash: 'яркая', clean: 'светлая' }[r.model] || r.model) + ' модель');
+    toast('Демо готово — ' + ({ noir: 'тёмная', splash: 'яркая', clean: 'светлая', resto: 'ресторанная' }[r.model] || r.model) + ' модель');
     openLead(id); window.open(r.url, '_blank');
   } catch (e) { toast(e.message, 1); btn.disabled = false; }
 }
@@ -522,7 +522,7 @@ function help() {
     ['Не забанят ли Telegram?', 'Риск есть, если писать много незнакомым. Защита встроена: не больше 20 новых чатов в день (меняется в настройках, максимум 50) и пауза 40 секунд между новыми чатами. Пиши лично и по делу, не одинаковым текстом всем. Лучше подключить отдельный рабочий номер. Если пришла ошибка про спам-ограничение — напиши @SpamBot и пока пиши с телефона.'],
     ['Почему «не найден в Telegram»?', 'У компании нет Telegram на этом номере, номер городской или человек скрыл себя от поиска по номеру. Тогда пиши в WhatsApp или звони.'],
     ['Зачем отмечать «Я отправил» и «Они ответили»?', 'Так приложение строит план на день: кому ответить, кого дожать, сколько ты написал сегодня. Без отметок оно не знает, что было.'],
-    ['Можно, чтобы он писал сам?', 'Да. Во вкладке «Лиды» отметь галочками новых лидов и нажми «Автоотправка в Telegram». RazOffer сам напишет каждому через твой Telegram: по одному раз в 1,5–4 минуты, только 10:00–19:00 МСК и не больше дневного лимита. Ответы появятся в карточке лида и на «Сегодня». Первые дни ставь лимит 10–15: новые аккаунты Telegram банит за массовые сообщения незнакомым.'],
+    ['Можно, чтобы он писал сам?', 'Да. Во вкладке «Лиды» отметь галочками новых лидов и нажми «Автоотправка в Telegram». RazOffer сам напишет каждому через твой Telegram: по одному раз в 1,5–4 минуты, круглосуточно (24/7), и не больше дневного лимита. Автопоиск ниш во вкладке «Поиск» (галочка «авто» у пресета) тоже работает круглосуточно. Ответы появятся в карточке лида и на «Сегодня». Первые дни ставь лимит 10–15: новые аккаунты Telegram банит за массовые сообщения незнакомым.'],
     ['Как подключить ИИ?', 'Настройки → ИИ. Подойдёт любой OpenAI-совместимый сервис (Gemini — кнопка «gemini», OpenAI, DeepSeek, OpenRouter, YandexGPT) или GigaChat от Сбера. Вставь ключ, нажми «Проверить». Без ключа работают шаблоны.'],
     ['Что такое демо-сайт?', 'Одностраничный сайт под конкретную компанию: название, рейтинг, адрес, кнопки «Позвонить» и «Как добраться», примерное меню или услуги. Ссылку можно вставить в сообщение — это сильно повышает шанс ответа.'],
     ['Можно ли рассылать автоматически?', 'Нет, и специально не сделано: массовая автоотправка быстро приводит к бану аккаунта, а рекламные рассылки без согласия нарушают закон. Каждое сообщение отправляешь ты сам одной кнопкой — 10–20 личных сообщений в день дают больше, чем 500 спама.'],

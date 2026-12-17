@@ -6,55 +6,143 @@
 }
 
 /* Чёрный + розовый: акцент интерфейса и молнии на фоне */
-:root { --acc: #ffc2dc; color-scheme: dark; }
+:root {
+  --acc: #ffc2dc;
+  --acc-2: #ff9ecb;
+  --acc-rgb: 255, 194, 220;
+  --line: rgba(255, 255, 255, .08);
+  color-scheme: dark;
+}
 
 @layer components {
-  /* Карточки: плотнее и тоньше — стиль CRM */
-  .card { @apply rounded-xl border border-white/[.08] bg-zinc-950/70 backdrop-blur-xl; }
+  /* Карточки — стекло с верхней подсветкой и мягкой тенью */
+  .card {
+    @apply rounded-2xl border border-white/[.08] backdrop-blur-xl;
+    background: linear-gradient(165deg, rgba(255,255,255,.05), rgba(255,255,255,.018) 55%, rgba(255,255,255,.01));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 14px 44px rgba(0,0,0,.35);
+    transition: border-color .25s ease, box-shadow .25s ease;
+  }
+  .card:hover { border-color: rgba(var(--acc-rgb), .16); }
 
-  /* Поля ввода: компактные, розовый фокус */
-  .inp { @apply w-full rounded-lg border border-white/10 bg-white/[.04] px-3 py-2 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500; }
-  .inp:focus { border-color: rgba(255, 194, 220, .5); background: rgba(255, 255, 255, .06); }
+  /* Поля ввода: тёмное стекло, розовое кольцо фокуса */
+  .inp {
+    @apply w-full rounded-lg border border-white/10 px-3 py-2 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-500;
+    background: rgba(255,255,255,.035);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,.35);
+  }
+  .inp:hover { border-color: rgba(255,255,255,.18); }
+  .inp:focus {
+    border-color: rgba(var(--acc-rgb), .55);
+    background: rgba(255,255,255,.055);
+    box-shadow: 0 0 0 3px rgba(var(--acc-rgb), .14), inset 0 1px 2px rgba(0,0,0,.35);
+  }
 
-  /* Кнопки */
-  .btn { @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[.05] px-3.5 py-2 text-[13px] font-medium text-zinc-200 transition hover:bg-white/10 active:scale-[.98] disabled:pointer-events-none disabled:opacity-40; }
-  .btn-acc { @apply border-transparent bg-(--acc) font-semibold text-black hover:bg-(--acc) hover:brightness-110; }
+  /* Кнопки: стекло + подъём, акцентная — розовый градиент со свечением */
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-white/10 px-3.5 py-2 text-[13px] font-medium text-zinc-200 transition;
+    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .btn:hover { border-color: rgba(255,255,255,.2); background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.05)); transform: translateY(-1px); }
+  .btn:active { transform: translateY(0) scale(.98); }
+  .btn:disabled { pointer-events: none; opacity: .4; }
+  .btn-acc {
+    @apply border-transparent font-semibold text-black;
+    background: linear-gradient(135deg, #ffe6f1, var(--acc) 48%, #ffb2d6);
+    box-shadow: 0 4px 18px rgba(255,158,203,.26), inset 0 1px 0 rgba(255,255,255,.7);
+  }
+  .btn-acc:hover {
+    background: linear-gradient(135deg, #ffeef5, #ffd0e4 48%, #ffb8db);
+    box-shadow: 0 7px 26px rgba(255,158,203,.4), inset 0 1px 0 rgba(255,255,255,.7);
+    transform: translateY(-1px);
+  }
+  .btn-acc:active { transform: translateY(0) scale(.98); }
 
-  /* Бейджи */
-  .chip { @apply inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[.03] px-2 py-0.5 text-[11px] font-medium text-zinc-300; }
-  .pill { @apply inline-flex items-center gap-1.5 rounded-md border border-white/10 bg-white/[.04] px-2 py-0.5 text-[11px] font-medium; }
+  /* Бейджи: пилюли со стеклом, выбранная — розовое свечение */
+  .chip {
+    @apply inline-flex cursor-pointer items-center gap-1 rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] font-medium text-zinc-300 transition;
+    background: rgba(255,255,255,.035);
+  }
+  .chip:hover { border-color: rgba(var(--acc-rgb), .35); color: #ffe3f0; }
+  .chip.on {
+    border-color: rgba(var(--acc-rgb), .6);
+    background: rgba(var(--acc-rgb), .14);
+    color: #ffdcee;
+    box-shadow: 0 0 14px rgba(var(--acc-rgb), .18);
+  }
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] font-medium;
+    background: rgba(255,255,255,.045);
+  }
 
-  /* Боковое меню: активный пункт с розовой полосой */
-  .nav { @apply relative flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-zinc-400 transition hover:bg-white/[.06] hover:text-zinc-100; }
-  .nav.on { @apply bg-white/[.08] font-medium text-white; box-shadow: inset 2px 0 0 var(--acc); }
+  /* Боковое меню: активный пункт — розовый градиент и светящаяся полоса */
+  .nav {
+    @apply relative flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-zinc-400 transition;
+  }
+  .nav:hover { background: rgba(255,255,255,.06); color: #f4f4f5; }
+  .nav.on {
+    background: linear-gradient(90deg, rgba(var(--acc-rgb), .16), rgba(var(--acc-rgb), .04) 70%, transparent);
+    color: #ffeaf4;
+    font-weight: 500;
+    box-shadow: inset 2.5px 0 0 var(--acc), inset 0 0 0 1px rgba(var(--acc-rgb), .14);
+  }
   .mnav { @apply flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-lg py-1.5 text-[10px] text-zinc-500 transition active:scale-95; }
-  .mnav.on { @apply bg-white/10 font-medium text-(--acc); }
+  .mnav.on { background: rgba(var(--acc-rgb), .12); color: var(--acc); font-weight: 600; }
 
-  /* Микрозаголовки секций */
+  /* Микрозаголовки секций: линия уходит в розовый градиент */
   .lbl { @apply mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500; }
   .sec { @apply mb-2.5 flex items-center gap-2.5 text-[11px] font-semibold uppercase tracking-widest text-zinc-500; }
-  .sec::after { content: ''; @apply h-px flex-1 bg-white/[.07]; }
+  .sec::after { content: ''; @apply h-px flex-1; background: linear-gradient(90deg, rgba(var(--acc-rgb), .3), rgba(255,255,255,.07) 40%); }
 
   /* Подсказки */
-  .tip { @apply relative inline-flex size-4 cursor-help items-center justify-center rounded-full border border-white/20 text-[10px] text-zinc-400; }
-  .tip:hover::after { content: attr(data-tip); @apply absolute bottom-6 left-1/2 z-50 w-56 max-w-[70vw] -translate-x-1/2 rounded-lg border border-white/10 bg-zinc-900 p-2.5 text-xs font-normal leading-relaxed text-zinc-200 shadow-xl normal-case tracking-normal md:w-64; }
+  .tip { @apply relative inline-flex size-4 cursor-help items-center justify-center rounded-full border border-white/20 text-[10px] text-zinc-400 transition; }
+  .tip:hover { border-color: rgba(var(--acc-rgb), .6); color: var(--acc); }
+  .tip:hover::after {
+    content: attr(data-tip);
+    @apply absolute bottom-6 left-1/2 z-50 w-56 max-w-[70vw] -translate-x-1/2 rounded-xl border border-white/10 p-2.5 text-xs font-normal leading-relaxed text-zinc-200 shadow-2xl normal-case tracking-normal md:w-64;
+    background: linear-gradient(165deg, #1b1b20, #131316);
+    box-shadow: 0 18px 50px rgba(0,0,0,.6), 0 0 0 1px rgba(var(--acc-rgb), .1);
+  }
 
   /* Сегментированные вкладки (воронка статусов) */
-  .seg { @apply inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/[.03] px-3 py-1.5 text-[13px] text-zinc-400 transition hover:bg-white/[.07] hover:text-zinc-200; }
+  .seg {
+    @apply inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/10 px-3 py-1.5 text-[13px] text-zinc-400 transition;
+    background: rgba(255,255,255,.03);
+  }
+  .seg:hover { background: rgba(255,255,255,.07); color: #e4e4e7; }
   .seg b { @apply font-semibold text-zinc-300; opacity: .75; }
-  .seg.on { @apply border-transparent bg-(--acc) font-semibold text-black; }
-  .seg.on b { @apply text-black; opacity: .65; }
+  .seg.on {
+    @apply border-transparent font-semibold text-black;
+    background: linear-gradient(135deg, #ffe6f1, var(--acc) 55%, #ffb2d6);
+    box-shadow: 0 4px 16px rgba(255,158,203,.3);
+  }
+  .seg.on b { @apply text-black; opacity: .6; }
 
-  /* KPI-плитки */
-  .kpi .k { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #71717a; }
-  .kpi .v { margin-top: 3px; font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
-  .kpi .s { margin-top: 2px; font-size: 11px; color: #52525b; }
+  /* KPI-плитки: табличные цифры, розовое свечение при наведении */
+  .kpi { @apply relative overflow-hidden transition; }
+  .kpi::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(130px 70px at 88% 0%, rgba(var(--acc-rgb), .12), transparent 70%);
+    pointer-events: none; opacity: 0; transition: opacity .3s;
+  }
+  .kpi:hover::before { opacity: 1; }
+  .kpi:hover { border-color: rgba(var(--acc-rgb), .3); transform: translateY(-2px); }
+  .kpi .k { position: relative; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: #71717a; }
+  .kpi .v { position: relative; margin-top: 3px; font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .kpi .s { position: relative; margin-top: 2px; font-size: 11px; color: #52525b; }
 
-  /* Таблица лидов: липкая шапка, плотные строки */
+  /* Таблица лидов: липкая стеклянная шапка, строки с розовым оттенком */
   .tbl { @apply w-full border-collapse text-sm; }
-  .tbl thead th { @apply sticky top-0 z-10 border-b border-white/10 bg-zinc-950/95 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-500 backdrop-blur; }
+  .tbl thead th {
+    @apply sticky top-0 z-10 border-b border-white/10 px-3 py-2.5 text-left text-[11px] font-semibold uppercase tracking-wider text-zinc-500;
+    background: rgba(9, 9, 11, .92);
+    backdrop-filter: blur(12px);
+    box-shadow: inset 0 -1px 0 rgba(var(--acc-rgb), .12);
+  }
   .tbl tbody td { @apply border-b border-white/[.05] px-3 py-2.5 align-middle; }
-  .tbl tbody tr { @apply transition hover:bg-white/[.04]; }
+  .tbl tbody tr { @apply transition; }
+  .tbl tbody tr:hover { background: rgba(var(--acc-rgb), .05); }
   .tbl tbody tr:last-child td { @apply border-b-0; }
 
   .dot { position: relative; }
@@ -62,19 +150,32 @@
   .ic { @apply size-[18px] shrink-0 fill-none stroke-current stroke-2; stroke-linecap: round; stroke-linejoin: round; }
 }
 
-.page { animation: pg .45s cubic-bezier(.22,1,.36,1); }
-@keyframes pg { from { opacity: 0; transform: translateY(10px); } }
+/* Вход: карточка со свечением */
+#loginForm {
+  box-shadow: 0 30px 90px rgba(0,0,0,.65), 0 0 0 1px rgba(var(--acc-rgb), .14), 0 0 70px rgba(var(--acc-rgb), .07);
+}
+
+.page { animation: pg .5s cubic-bezier(.22,1,.36,1); }
+@keyframes pg { from { opacity: 0; transform: translateY(12px) scale(.99); } }
 
 /* Стрелка у селектов */
 select.inp {
   appearance: none;
   padding-right: 1.75rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right .65rem center;
 }
 
-::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 8px; } ::-webkit-scrollbar-track { background: transparent; }
+/* Выделение и фокус — в фирменном розовом */
+::selection { background: var(--acc); color: #101012; }
+:focus-visible { outline: 2px solid rgba(var(--acc-rgb), .65); outline-offset: 2px; }
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 9px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(var(--acc-rgb), .5); background-clip: content-box; border: 2px solid transparent; }
+::-webkit-scrollbar-track { background: transparent; }
+
 .leaflet-container { background: #0a0a0a !important; font-family: inherit; }
 .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #18181b; color: #f4f4f5; border: 1px solid #27272a; }
 .leaflet-control-attribution { background: rgba(0,0,0,.6) !important; color: #71717a !important; } .leaflet-control-attribution a { color: #a1a1aa !important; }
@@ -82,3 +183,8 @@ select.inp {
 .leaflet-bar a { background: #18181b !important; color: #e4e4e7 !important; border-color: #27272a !important; }
 
 html, body { height: 100dvh; } body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+
+/* Уважение к настройке «меньше движения» */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

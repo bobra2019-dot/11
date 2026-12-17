@@ -40,7 +40,7 @@ const FB = {
     { title: 'Дополнительно', items: [{ name: 'Срочно', desc: 'В день обращения', price: '+30%' }, { name: 'Выезд', desc: 'По городу', price: 'от 500 ₽' }] }] },
 };
 
-const MODELS = ['noir', 'splash', 'clean'];
+const MODELS = ['noir', 'splash', 'clean', 'resto'];
 
 async function build(lead, ai, cfg, opts = {}) {
   const niche = detect(lead);

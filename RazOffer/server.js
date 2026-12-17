@@ -346,10 +346,9 @@ on('POST', '/api/presets/:id/run', (req, res, { u, p }) => {
   pr.lastRun = now();
   send(res, 200, createJob(u.id, pr));
 });
-// авто: раз в день, в рабочее время, по одному живому дублю не плодим
+// авто: раз в сутки (круглосуточно), по одному живому дублю не плодим
 setInterval(() => {
-  const h = mskHour(), t0 = new Date().setHours(0, 0, 0, 0);
-  if (h < 9 || h >= 21) return;
+  const t0 = new Date().setHours(0, 0, 0, 0);
   let changed = false;
   for (const [uid, s] of Object.entries(db().settings)) {
     for (const p of s.presets || []) {
@@ -449,13 +448,12 @@ tg.boot({
 });
 // ---------- Автоотправка первых сообщений в Telegram ----------
 const AUTO = uid => (db().settings[uid] ||= {}).auto ||= { queue: [], log: [], paused: false, nextAt: 0 };
-const mskHour = () => (new Date().getUTCHours() + 3) % 24;
 const canTg = l => l.tgPeer || l.contacts.tg.length || l.contacts.phones.some(p => /^79\d{9}$/.test(p.replace(/\D/g, '').replace(/^8(?=\d{10}$)/, '7')));
 const fresh = l => l && l.status === 'new' && !db().messages.some(m => m.leadId === l.id && m.dir === 'out');
 function autoLog(a, l, ok, info) { a.log.unshift({ at: now(), leadId: l?.id, name: l?.name || '?', ok, info: String(info || '').slice(0, 300) }); a.log = a.log.slice(0, 50); }
 function autoPub(uid) {
-  const a = AUTO(uid), h = mskHour(), t = tg.status(uid);
-  return { queue: a.queue.length, paused: a.paused, nextAt: a.nextAt, workHours: h >= 10 && h < 19, tg: !!t.connected, sentToday: t.newToday || 0, limit: t.limit || 20, log: a.log.slice(0, 15), names: a.queue.slice(0, 5).map(id => db().leads.find(l => l.id === id)?.name).filter(Boolean) };
+  const a = AUTO(uid), t = tg.status(uid);
+  return { queue: a.queue.length, paused: a.paused, nextAt: a.nextAt, workHours: true, tg: !!t.connected, sentToday: t.newToday || 0, limit: t.limit || 20, log: a.log.slice(0, 15), names: a.queue.slice(0, 5).map(id => db().leads.find(l => l.id === id)?.name).filter(Boolean) };
 }
 on('GET', '/api/auto', (req, res, { u }) => send(res, 200, autoPub(u.id)));
 on('POST', '/api/auto', (req, res, { u, b }) => {
@@ -474,10 +472,9 @@ let autoBusy = false;
 async function autoTick() {
   if (autoBusy) return; autoBusy = true;
   try {
-    const h = mskHour();
     for (const uid of Object.keys(db().settings || {}).map(Number)) {
       const a = db().settings[uid].auto; if (!a || !a.queue.length || a.paused) continue;
-      if (h < 10 || h >= 19 || Date.now() < (a.nextAt || 0) || !tg.status(uid).connected) continue;
+      if (Date.now() < (a.nextAt || 0) || !tg.status(uid).connected) continue; // 24/7: часы суток не ограничивают
       const id = a.queue[0], l = db().leads.find(x => x.id === id && x.uid === uid);
       if (!fresh(l)) { a.queue.shift(); store.save(); continue; }
       // демо-сайт с данными бизнеса — строим ДО текста, чтобы ссылка была в первом же сообщении

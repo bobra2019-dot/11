@@ -1,4 +1,5 @@
-// Три модели демо-сайта: noir (тёмная премиум), splash (яркая), clean (светлая).
+// Четыре модели демо-сайта: noir (тёмная премиум), splash (яркая), clean (светлая),
+// resto (ресторан — по мотивам загруженного restaurant-website-development: ember-огонь, Playfair).
 // Один HTML-файл: без внешних зависимостей, кроме шрифтов Google (с фолбэком на системные).
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -85,6 +86,7 @@ const FONTS = {
   noir: `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,700;1,500&display=swap" rel="stylesheet">`,
   splash: `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;700;900&display=swap" rel="stylesheet">`,
   clean: `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@1,500&display=swap" rel="stylesheet">`,
+  resto: `<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">`,
 };
 function head(p, model, css) {
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -391,7 +393,137 @@ ${stick(p)}${JS}</body></html>`;
   return html;
 }
 
-const MODELS = { noir, splash, clean };
+// ================= МОДЕЛЬ 4 · RESTO (по мотивам Ember & Oak) =================
+function resto(p) {
+  const css = `
+:root{--ink:#14100c;--soft:#1c1611;--lift:#251d16;--cream:#f6f1e7;--e3:#fbbf6b;--e4:#f59e4c;--e5:#e8842c;--e6:#cf6a17}
+body{background:var(--ink);color:var(--cream);font-family:Inter,-apple-system,"Segoe UI",sans-serif}
+.badge{top:14px;background:rgba(20,16,12,.78);border:1px solid rgba(255,255,255,.15);color:var(--e3);backdrop-filter:blur(10px)}
+#hd{position:fixed;inset:0 0 auto;z-index:50;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(20,16,12,.82);backdrop-filter:blur(14px);transform:translateY(-102%);transition:transform .45s cubic-bezier(.22,1,.36,1)}
+#hd.on{transform:none}
+.hdin{max-width:1080px;margin:0 auto;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.brand{display:flex;align-items:center;gap:11px;font-family:"Playfair Display",Georgia,serif;font-size:19px;letter-spacing:.01em}
+.flame{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(232,132,44,.15);border:1px solid rgba(232,132,44,.45);font-size:15px;animation:fl 2.6s ease-in-out infinite}
+@keyframes fl{50%{box-shadow:0 0 20px rgba(232,132,44,.6);transform:translateY(-2px)}}
+.hnav{display:flex;gap:26px;font-size:13.5px;color:rgba(246,241,231,.75)}
+.hnav a{transition:.2s}.hnav a:hover{color:var(--e3)}
+.hcta{background:var(--e5);color:var(--ink);font-weight:700;font-size:13px;padding:9px 18px;border-radius:99px;transition:.25s}
+.hcta:hover{background:var(--e4);transform:translateY(-1px)}
+@media(max-width:720px){.hnav{display:none}}
+.hero{min-height:92vh;display:flex;align-items:center;position:relative;overflow:hidden;padding:118px 0 72px;
+background:radial-gradient(900px 520px at 80% 16%,rgba(232,132,44,.30),transparent 62%),radial-gradient(760px 460px at 10% 88%,rgba(207,106,23,.20),transparent 65%),linear-gradient(180deg,#14100c,#1c1611)}
+.hero:after{content:"\\1F525";position:absolute;right:5vw;bottom:6vh;font-size:min(30vw,300px);opacity:.12;animation:emb 5.5s ease-in-out infinite;pointer-events:none;line-height:1}
+@keyframes emb{50%{transform:translateY(-18px) rotate(5deg);opacity:.19}}
+.hwrap{max-width:1080px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);backdrop-filter:blur(8px);padding:8px 16px;border-radius:99px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--e3);animation:fu .9s .05s both}
+.hero h1{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:clamp(42px,7.2vw,82px);line-height:1.05;margin:26px 0 0;max-width:840px;animation:fu .9s .15s both}
+.hero h1 i{color:var(--e4)}
+.hero .sub{margin-top:22px;max-width:580px;font-size:17px;line-height:1.75;color:rgba(246,241,231,.75);animation:fu .9s .25s both}
+.btns{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px;animation:fu .9s .35s both}
+@keyframes fu{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+.b{border-radius:99px;padding:15px 30px;font-weight:700;font-size:15px;transition:.25s;display:inline-block}
+.b.main{background:var(--e5);color:var(--ink)}
+.b.main:hover{background:var(--e4);transform:translateY(-3px);box-shadow:0 14px 36px rgba(232,132,44,.35)}
+.b:not(.main){border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.05);color:var(--cream);backdrop-filter:blur(6px)}
+.b:not(.main):hover{background:rgba(255,255,255,.14);transform:translateY(-3px)}
+.meta{display:flex;flex-wrap:wrap;gap:12px 34px;margin-top:52px;font-size:13.5px;color:rgba(246,241,231,.65);animation:fu .9s .45s both}
+.meta b{color:var(--e3);font-weight:600}
+.mq{overflow:hidden;border-top:1px solid rgba(255,255,255,.09);border-bottom:1px solid rgba(255,255,255,.09);background:var(--soft);padding:16px 0}
+.mq-t{display:flex;gap:36px;width:max-content;animation:mqm 32s linear infinite;font-family:"Playfair Display",Georgia,serif;font-size:19px;color:rgba(251,191,107,.85);white-space:nowrap}
+.mq-t i{font-style:normal;color:var(--e5)}
+@keyframes mqm{to{transform:translateX(-50%)}}
+.sec{padding:96px 0}
+.inner{max-width:1080px;margin:0 auto;padding:0 20px}
+.alt{background:var(--soft);border-top:1px solid rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.08)}
+.head{text-align:center;max-width:660px;margin:0 auto 54px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:var(--e4)}
+.head h2{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:clamp(30px,4.5vw,46px);margin-top:14px;line-height:1.15}
+.head h2 i{color:var(--e4)}
+.head p{margin-top:16px;color:rgba(246,241,231,.7);line-height:1.7}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:20px}
+.dish{border:1px solid rgba(255,255,255,.1);border-radius:18px;overflow:hidden;background:rgba(255,255,255,.03);transition:.35s}
+.dish:hover{border-color:rgba(232,132,44,.45);transform:translateY(-6px);box-shadow:0 24px 52px rgba(0,0,0,.45)}
+.dish .ph{height:150px;display:grid;place-items:center;font-size:44px;background:linear-gradient(135deg,rgba(232,132,44,.30),var(--soft) 62%,var(--ink));position:relative}
+.dish .ph span{animation:fl 3s ease-in-out infinite;filter:drop-shadow(0 0 14px rgba(232,132,44,.5))}
+.dish .pr{position:absolute;top:12px;right:12px;background:rgba(20,16,12,.88);color:var(--e3);font-weight:700;font-size:13.5px;padding:5px 13px;border-radius:99px;border:1px solid rgba(255,255,255,.12)}
+.dish .bd{padding:18px}
+.dish h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:20px;line-height:1.25}
+.dish p{margin-top:8px;font-size:13.5px;line-height:1.65;color:rgba(246,241,231,.65)}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+@media(max-width:840px){.story{grid-template-columns:1fr;gap:36px}}
+.scard{border:1px solid rgba(255,255,255,.1);border-radius:26px;background:linear-gradient(160deg,var(--lift),var(--soft));padding:40px;position:relative;overflow:hidden}
+.scard:before{content:"\\1F525";position:absolute;right:-16px;bottom:-30px;font-size:140px;opacity:.13;pointer-events:none;line-height:1}
+.scard h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:27px;position:relative}
+.story .txt p{color:rgba(246,241,231,.72);line-height:1.8;margin-top:16px;font-size:15.5px}
+.feat{display:grid;gap:16px;margin-top:28px}
+.f{display:flex;gap:14px;align-items:flex-start}
+.fi{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;background:rgba(232,132,44,.13);border:1px solid rgba(232,132,44,.35);font-size:17px}
+.f b{font-size:15px}
+.f p{font-size:13.5px;color:rgba(246,241,231,.62);margin-top:3px;line-height:1.6}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:46px 66px}
+@media(max-width:760px){.menu{grid-template-columns:1fr}}
+.mcat h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:27px;color:var(--e3)}
+.mrow{margin-top:18px}
+.mtop{display:flex;align-items:baseline;gap:6px}
+.mtop b{font-weight:600;font-size:15.5px}
+.mtop .dots{flex:1;border-bottom:1px dotted rgba(246,241,231,.3);transform:translateY(-5px);min-width:24px}
+.mtop .price{color:var(--e3);font-weight:700;font-size:15px;white-space:nowrap}
+.mrow .dsc{font-size:13px;color:rgba(246,241,231,.55);margin-top:3px;line-height:1.6;max-width:92%}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:30px;position:relative}
+.st{border-top:1px solid rgba(255,255,255,.14);padding-top:15px}
+.st b{display:block;font-family:"Playfair Display",Georgia,serif;font-size:40px;color:var(--e3);font-weight:500;line-height:1.1}
+.st span{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,231,.5)}
+.contacts{max-width:620px;margin:0 auto}
+.c-card{border:1px solid rgba(255,255,255,.1);border-radius:24px;background:var(--soft);padding:8px 30px}
+.c-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:17px 0;border-bottom:1px dotted rgba(246,241,231,.25);font-size:15px;transition:.2s}
+.c-row:last-child{border-bottom:0}
+.c-row span{color:rgba(246,241,231,.6)}
+.c-row b{font-weight:600;text-align:right}
+.c-row:hover b{color:var(--e3)}
+.cta{position:relative;overflow:hidden;text-align:center;padding:112px 20px;
+background:radial-gradient(720px 420px at 50% 125%,rgba(232,132,44,.32),transparent 65%),linear-gradient(180deg,var(--soft),var(--ink))}
+.cta h2{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:clamp(34px,6vw,62px);line-height:1.1;position:relative}
+.cta h2 i{color:var(--e4)}
+.cta p{max-width:520px;margin:20px auto 0;color:rgba(246,241,231,.72);line-height:1.7;position:relative}
+.cta .btns{justify-content:center;animation:none;position:relative}
+footer{border-top:1px solid rgba(255,255,255,.08);padding:26px 20px;text-align:center;font-size:12.5px;color:rgba(246,241,231,.45)}
+.stick{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(20,16,12,.93);border-top:1px solid rgba(255,255,255,.12);backdrop-filter:blur(14px);transform:translateY(115%);transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.stick.show{transform:none}
+.stick a{flex:1;text-align:center;border-radius:99px;padding:14px 10px;font-weight:700;font-size:15px;transition:.2s}
+.s-main{background:var(--e5);color:var(--ink)}
+.s-main:hover{background:var(--e4)}
+.s-sec{border:1px solid rgba(255,255,255,.22);color:var(--cream)}
+.s-sec:hover{background:rgba(255,255,255,.1)}`;
+  const mq = p.marquee.map(w => `<span>${esc(w)}\u00A0\u00A0🔥</span>`).join('');
+  const feat = (p.sections[0]?.items || []).slice(0, 4);
+  const cards = feat.length ? `<div class="dgrid">${feat.map((i, k) => `<div class="dish rv" style="--d:${k * .07}s"><div class="ph"><span>🔥</span><em class="pr">${esc(i.price)}</em></div><div class="bd"><h3>${esc(i.name)}</h3>${i.desc ? `<p>${esc(i.desc)}</p>` : ''}</div></div>`).join('')}</div>` : '';
+  const menu = `<div class="menu">${p.sections.map(s => `<div class="mcat rv"><h3>${esc(s.title)}</h3>${s.items.map(i => `<div class="mrow"><div class="mtop"><b>${esc(i.name)}</b><span class="dots"></span><span class="price">${esc(i.price)}</span></div>${i.desc ? `<div class="dsc">${esc(i.desc)}</div>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  const html = `${head(p, 'resto', css)}
+<div id="hd"><div class="hdin"><a class="brand" href="#top"><span class="flame">🔥</span><span>${esc(p.name)}</span></a><nav class="hnav"><a href="#menu-full">Меню</a><a href="#story">О нас</a><a href="#contacts">Контакты</a></nav>${p.phone ? `<a class="hcta" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.cta)}</a>` : ''}</div></div>
+${badge}
+<section class="hero" id="top"><div class="hwrap">
+<div class="pill">🔥 ${esc(p.niche)}${p.city ? ' · ' + esc(p.city) : ''}</div>
+<h1>Приготовлено с <i>душой</i>.</h1>
+${p.tagline ? `<p class="sub">${esc(p.tagline)}</p>` : ''}
+<div class="btns">${ctaBtns(p, 'b')}</div>
+<div class="meta">${p.address ? `<span>📍 ${esc(p.address)}</span>` : ''}${p.rating ? `<span><b>★ ${esc(p.rating)}</b> · ${p.reviews} ${plural(p.reviews, 'отзыв', 'отзыва', 'отзывов')}</span>` : ''}${p.city ? `<span>${esc(p.city)}</span>` : ''}</div>
+</div></section>
+<div class="mq"><div class="mq-t">${mq}${mq}</div></div>
+${cards ? `<section class="sec" id="menu"><div class="inner"><div class="head rv"><div class="eyebrow">Сегодня к нам</div><h2>Любимые позиции</h2><p>То, что заказывают чаще всего — прямо с кухни.</p></div>${cards}</div></section>` : ''}
+<section class="sec alt" id="story"><div class="inner story">
+<div class="scard rv"><h3>Почему к нам возвращаются</h3>${statsHtml(p)}</div>
+<div class="txt rv"><div class="eyebrow">Наша история</div><h2 style="font-family:'Playfair Display',Georgia,serif;font-weight:500;font-size:clamp(28px,4vw,42px);margin-top:12px;line-height:1.2">Всё начинается с <i style="color:var(--e4)">огня</i> и свежих продуктов.</h2>${p.about ? `<p>${esc(p.about)}</p>` : ''}
+<div class="feat">${p.features.map(f => `<div class="f"><span class="fi">${f[0]}</span><div><b>${esc(f[1])}</b><p>${esc(f[2])}</p></div></div>`).join('')}</div></div>
+</div></section>
+<section class="sec" id="menu-full"><div class="inner"><div class="head rv"><div class="eyebrow">Меню</div><h2>${esc(p.sectionsTitle)}</h2><p>Цены и наличие уточняйте при визите — меню меняется каждый день.</p></div>${menu}</div></section>
+<section class="sec alt" id="contacts"><div class="inner"><div class="head rv"><div class="eyebrow">Нас найти</div><h2>Заходите <i>в гости</i>.</h2></div>${contactsHtml(p, 'c-row')}</div></section>
+<section class="cta"><h2>Голодны? <i>Заходите.</i></h2><p>Столик можно забронировать заранее по телефону — или просто загляните, мы всегда рады гостям.</p><div class="btns">${ctaBtns(p, 'b')}</div></section>
+<footer>© ${esc(p.name)}${p.city ? ' · ' + esc(p.city) : ''} · Демо-страница, собрана автоматически</footer>
+${stick(p)}${JS}</body></html>`;
+  return html;
+}
+
+const MODELS = { noir, splash, clean, resto };
 function render(l, data, niche, model) {
   const p = prep(l, data, niche);
   return (MODELS[model] || noir)(p);
