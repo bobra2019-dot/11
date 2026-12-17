@@ -106,35 +106,114 @@ async function today() {
 }
 
 // ---------- Поиск ----------
+const sVal = () => {
+  const v = $('#sCity').value.trim(), c = CITIES.find(x => x[1].toLowerCase() === v.toLowerCase());
+  return { city: c ? c[0] : v.toLowerCase(), query: $('#sQ').value.trim(), pages: +$('#sP').value, source: $('#sSrc').value, noChains: $('#sNc').checked, exclude: $('#sXw').value.trim() };
+};
 async function search() {
-  view(`${head('Поиск компаний', 'Ищем в 2ГИС по сфере и городу, собираем контакты и проверяем сайт')}
+  view(`${head('Поиск компаний', 'Ищем по сфере и городу, собираем контакты и проверяем сайт')}
   <form id="sf" class="card mb-6 grid grid-cols-1 gap-4 p-5 md:grid-cols-[1fr_1.3fr_200px_auto] md:items-end">
     <div><label class="lbl">Город ${tip('Список крупных городов. Нужного нет — впиши латиницей, как в адресе 2gis.ru/НАЗВАНИЕ')}</label>
       <input id="sCity" class="inp" list="cities" placeholder="Нижний Новгород" value="Нижний Новгород"><datalist id="cities">${CITIES.map(c => `<option value="${esc(c[1])}">`).join('')}</datalist></div>
-    <div><label class="lbl">Сфера</label><input id="sQ" class="inp" placeholder="например, барбершоп"></div>
+    <div><label class="lbl">Сфера ${tip('Автоматически добавим 1–2 похожих запроса (например, барбершоп → стрижка мужская), чтобы не пропустить компании.')}</label><input id="sQ" class="inp" placeholder="например, барбершоп"></div>
     <div><label class="lbl">Глубина: <b id="sPv" class="text-zinc-200">3</b> стр. ≈ <b id="sNv" class="text-zinc-200">36</b> компаний ${tip('Одна страница 2ГИС — 12 компаний. Собираем бережно, примерно 2 секунды на компанию, чтобы 2ГИС не заблокировал.')}</label>
       <input id="sP" type="range" min="1" max="20" value="3" class="w-full accent-(--acc)"></div>
     <button class="btn-acc h-[42px]">${ic('search')}Найти</button>
+    <div class="flex flex-wrap items-center gap-3 md:col-span-4">
+      <select id="sSrc" class="inp !w-auto" title="2ГИС — основной источник с отзывами. OpenStreetMap — открытая карта, иногда находит то, чего нет в 2ГИС.">
+        <option value="gis">Источник: 2ГИС</option><option value="osm">Источник: OpenStreetMap</option></select>
+      <label class="flex cursor-pointer items-center gap-2 text-sm text-zinc-300" title="Пропускать сети и компании с филиалами — они редко отвечают на предложение локального сайта"><input id="sNc" type="checkbox" class="size-4 accent-(--acc)"> Без сетей и филиалов</label>
+      <input id="sXw" class="inp !w-auto min-w-40 flex-1" placeholder="Исключить слова: сеть, филиал, сеть кафе">
+      <label class="flex cursor-pointer items-center gap-2 text-sm text-zinc-300" title="Раз в день, 9:00–21:00, сервер сам перезапустит этот поиск и добавит только новых"><input id="sAu" type="checkbox" class="size-4 accent-(--acc)"> авто ежедневно</label>
+      <button type="button" class="btn" id="saveP">${ic('copy')}Сохранить поиск</button>
+    </div>
     <div class="flex flex-wrap gap-1.5 md:col-span-4">${SPHERES.map(s => `<button type="button" class="chip cursor-pointer hover:bg-white/10" onclick="$('#sQ').value='${s}'">${s}</button>`).join('')}</div>
   </form>
-  <div class="mb-3 text-sm font-semibold text-zinc-300">Задачи</div><div id="jobs" class="grid gap-3"></div>`);
+  <div id="presets" class="mb-6 grid gap-3"></div>
+  <div class="mb-3 text-sm font-semibold text-zinc-300">Задачи</div><div id="jobs" class="grid gap-3"></div>
+  <div class="card mt-6 p-4">
+    <div class="mb-2 flex items-center gap-2 text-sm font-semibold">${ic('down')} Импорт своего списка ${tip('CSV или TXT, разделитель ; или , : Название;Адрес;Телефон;Сайт. Первая строка с заголовками необязательна. До 300 строк: каждую найдём в 2ГИС, дособерём контакты, проверим сайт и посчитаем приоритет. Дубли пропускаются.')}</div>
+    <div class="flex flex-wrap gap-2">
+      <input id="imCity" class="inp !w-44" list="cities" placeholder="Город" value="Нижний Новгород">
+      <input id="imFile" type="file" accept=".csv,.txt,text/csv,text/plain" class="hidden">
+      <button class="btn" type="button" onclick="$('#imFile').click()">${ic('down')}Выбрать CSV</button>
+      <span id="imName" class="self-center text-xs text-zinc-500"></span>
+      <button class="btn-acc" id="imGo" type="button" disabled>Импортировать</button>
+    </div>
+  </div>`);
   $('#sP').oninput = e => { $('#sPv').textContent = e.target.value; $('#sNv').textContent = e.target.value * 12; };
   $('#sf').onsubmit = async e => {
     e.preventDefault();
-    const v = $('#sCity').value.trim(), c = CITIES.find(x => x[1].toLowerCase() === v.toLowerCase());
-    const city = c ? c[0] : v.toLowerCase();
-    try { await api('/api/jobs', { method: 'POST', body: { city, query: $('#sQ').value, pages: +$('#sP').value } }); toast('Поиск запущен'); jobs(); }
+    try { await api('/api/jobs', { method: 'POST', body: { ...sVal(), expand: true } }); toast('Поиск запущен'); jobs(); }
     catch (err) { toast(err.message, 1); }
   };
-  jobs(); pollT = setInterval(jobs, 2500);
+  $('#saveP').onclick = async () => {
+    try { await api('/api/presets', { method: 'POST', body: { ...sVal(), expand: true, auto: $('#sAu').checked } }); toast('Поиск сохранён'); presets(); }
+    catch (err) { toast(err.message, 1); }
+  };
+  $('#imFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { window.IMPORT_ROWS = parseCsv(await f.text()); $('#imName').textContent = `${f.name} · строк: ${IMPORT_ROWS.length}`; $('#imGo').disabled = !IMPORT_ROWS.length; }
+    catch { toast('Не удалось прочитать файл', 1); }
+  };
+  $('#imGo').onclick = async () => {
+    const v = $('#imCity').value.trim(), c = CITIES.find(x => x[1].toLowerCase() === v.toLowerCase());
+    const city = c ? c[0] : v.toLowerCase();
+    try { await api('/api/import', { method: 'POST', body: { city, rows: IMPORT_ROWS.slice(0, 300) } }); toast('Импорт запущен'); jobs(); }
+    catch (err) { toast(err.message, 1); }
+  };
+  window.IMPORT_ROWS = [];
+  jobs(); presets(); pollT = setInterval(jobs, 2500);
 }
+// CSV → [{name, address, phone, site, city}]: разделитель и заголовки определяются сами
+function parseCsv(txt) {
+  const lines = String(txt).replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) return [];
+  const cnt = (s, ch) => (s.split(ch).length - 1);
+  const sep = cnt(lines[0], ';') >= 1 && cnt(lines[0], ';') >= cnt(lines[0], ',') ? ';' : cnt(lines[0], '\t') > cnt(lines[0], ',') ? '\t' : ',';
+  const rows = lines.map(l => l.split(sep).map(c => c.trim().replace(/^"|"$/g, '')));
+  let map = { name: 0, address: 1, phone: 2, site: 3, city: 4 };
+  const h = rows[0].map(c => c.toLowerCase());
+  if (h.some(c => /name|назв|компан|организ|бизнес/.test(c))) {
+    const idx = (...keys) => { for (const k of keys) { const i = h.findIndex(c => c.includes(k)); if (i >= 0) return i; } return -1; };
+    const n = idx('name', 'назв', 'компан', 'организ', 'бизнес');
+    if (n < 0) return [];
+    map = { name: n, address: idx('address', 'адрес'), phone: idx('phone', 'телефон', 'тел'), site: idx('site', 'сайт', 'url'), city: idx('city', 'город') };
+    rows.shift();
+  }
+  const cell = (r, i) => (i >= 0 ? r[i] || '' : '');
+  return rows.map(r => ({ name: cell(r, map.name), address: cell(r, map.address), phone: cell(r, map.phone), site: cell(r, map.site), city: cell(r, map.city) })).filter(r => r.name);
+}
+async function presets() {
+  const el = $('#presets'); if (!el || route !== 'search') return;
+  let P; try { P = await api('/api/presets'); } catch { return; }
+  if (route !== 'search' || !$('#presets')) return;
+  $('#presets').innerHTML = P.length ? `<div class="mb-1 text-sm font-semibold text-zinc-300">Сохранённые поиски ${tip('Сохранный поиск можно запустить руками или включить авто: раз в день, 9:00–21:00, сервер сам перезапустит его и добавит только новых компаний.')}</div>` + P.map(p => `
+    <div class="card flex flex-wrap items-center justify-between gap-3 p-4">
+      <div class="min-w-0"><div class="flex flex-wrap items-center gap-2 text-sm font-semibold">${esc(p.query)} · ${esc(p.cityName)}
+        <span class="chip">${p.pages} стр.${p.source === 'osm' ? ' · OSM' : ''}</span>
+        ${p.auto ? '<span class="chip border-emerald-500/30 text-emerald-300">авто ежедневно</span>' : ''}
+        ${p.noChains ? '<span class="chip">без сетей</span>' : ''}</div>
+        <div class="mt-0.5 text-xs text-zinc-500">${p.lastRun ? 'запускался ' + date(p.lastRun) : 'ещё не запускался'}${p.exclude ? ' · исключить: ' + esc(p.exclude) : ''}</div></div>
+      <div class="flex shrink-0 gap-2">
+        <button class="btn-acc" onclick="runPreset(${p.id})">${ic('search')}Запустить</button>
+        <button class="btn" onclick="presetAuto(${p.id},${!p.auto})" title="Автозапуск раз в день">${p.auto ? 'Авто: вкл' : 'Авто: выкл'}</button>
+        <button class="btn !px-3 text-red-300" onclick="presetDel(${p.id})">${ic('trash')}</button></div>
+    </div>`).join('') : '';
+}
+async function runPreset(id) { try { await api(`/api/presets/${id}/run`, { method: 'POST' }); toast('Поиск запущен'); jobs(); } catch (e) { toast(esc(e.message), 1); } }
+async function presetAuto(id, on) { try { await api(`/api/presets/${id}`, { method: 'PATCH', body: { auto: on } }); toast(on ? 'Автозапуск включён' : 'Автозапуск выключен'); presets(); } catch (e) { toast(esc(e.message), 1); } }
+async function presetDel(id) { if (!confirm('Удалить сохранённый поиск?')) return; try { await api(`/api/presets/${id}`, { method: 'DELETE' }); presets(); } catch (e) { toast(esc(e.message), 1); } }
 async function jobs() {
   const J = await api('/api/jobs'); if (route !== 'search') return;
   const S = { queued: 'В очереди', running: 'Идёт сбор', done: 'Готово', error: 'Ошибка', cancel: 'Остановка…', cancelled: 'Остановлено' };
   $('#jobs').innerHTML = J.length ? J.map(j => {
-    const all = Math.min(j.total || 0, (j.pages || j.maxPages) * 12) || j.maxPages * 12, pct = Math.min(100, Math.round(j.seen / all * 100));
-    return `<div class="card p-4"><div class="flex items-center justify-between gap-3"><div class="min-w-0"><div class="truncate text-sm font-semibold">${esc(j.query)} · ${esc(j.cityName)}</div>
-      <div class="mt-0.5 text-xs text-zinc-400">${S[j.status]} · проверено ${j.seen} из ~${all} · новых ${j.added} · горячих <span class="text-rose-300">${j.hot}</span>${j.dupes ? ' · уже были ' + j.dupes : ''}${j.error ? ' · <span class="text-red-300">' + esc(j.error) + '</span>' : ''}</div></div>
+    const all = j.expect || Math.min(j.total || 0, (j.pages || j.maxPages) * 12 * (j.queries?.length || 1)) || j.maxPages * 12;
+    const pct = Math.min(100, Math.round(j.seen / (all || 1) * 100));
+    const imp = j.kind === 'import';
+    const title = imp ? `Импорт · ${esc(j.cityName)}` : `${esc(j.query)}${(j.queries?.length || 1) > 1 ? ` <span class="text-zinc-400">+${j.queries.length - 1} варианта</span>` : ''} · ${esc(j.cityName)}${j.source === 'osm' ? ' <span class="text-sky-300">OSM</span>' : ''}`;
+    return `<div class="card p-4"><div class="flex items-center justify-between gap-3"><div class="min-w-0"><div class="truncate text-sm font-semibold">${title}</div>
+      <div class="mt-0.5 text-xs text-zinc-400">${S[j.status]} · проверено ${j.seen} из ~${all} · новых ${j.added} · горячих <span class="text-rose-300">${j.hot}</span>${j.dupes ? ' · уже были ' + j.dupes : ''}${j.excluded ? ' · исключено ' + j.excluded : ''}${j.error ? ' · <span class="text-red-300">' + esc(j.error) + '</span>' : ''}</div></div>
       <div class="flex shrink-0 gap-2">${['queued', 'running'].includes(j.status) ? `<button class="btn" onclick="cancelJob(${j.id})">Стоп</button>` : ''}<a class="btn" href="#leads?job=${j.id}">Лиды</a></div></div>
       <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10"><div class="h-full rounded-full bg-(--acc) transition-all duration-700 ${j.status === 'running' ? 'animate-pulse' : ''}" style="width:${j.status === 'done' ? 100 : pct}%"></div></div></div>`;
   }).join('') : '<div class="card p-5 text-sm text-zinc-500">Задач пока нет. Выбери город и сферу и нажми «Найти».</div>';
@@ -142,16 +221,19 @@ async function jobs() {
 async function cancelJob(id) { await api(`/api/jobs/${id}/cancel`, { method: 'POST' }); jobs(); }
 
 // ---------- Лиды ----------
-let F = { status: '', priority: '', site: '', q: '', job: '' };
+let F = { status: '', priority: '', site: '', q: '', job: '', contact: '', sort: '', shared: '' };
 async function leads(r) {
   const qs = new URLSearchParams(r.split('?')[1] || ''); F.job = qs.get('job') || '';
   view(`${head('Лиды', 'Сортировка по приоритету: сверху самые перспективные', `<a class="btn" href="/api/export.csv" onclick="return exportCsv(event)">${ic('down')}Excel (CSV)</a>`)}
   <div id="autoBox"></div>
   <div id="tabs" class="mb-3 flex flex-wrap gap-1.5"></div>
-  <div class="card mb-4 grid grid-cols-1 gap-3 p-3 md:grid-cols-[1fr_170px_190px]">
+  <div class="card mb-4 grid grid-cols-1 gap-3 p-3 md:grid-cols-2 xl:grid-cols-[1fr_165px_165px_175px_160px]">
     <input id="fq" class="inp" placeholder="Поиск по названию, адресу, сфере" value="${esc(F.q)}">
     <select id="fp" class="inp"><option value="">Любой приоритет</option>${Object.entries(PRI).map(([k, v]) => `<option value="${k}" ${F.priority === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
     <select id="fs" class="inp"><option value="">Любой сайт</option>${Object.entries(SITE).map(([k, v]) => `<option value="${k}" ${F.site === k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+    <select id="fc" class="inp"><option value="">Любой контакт</option><option value="phone" ${F.contact === 'phone' ? 'selected' : ''}>С телефоном</option><option value="mess" ${F.contact === 'mess' ? 'selected' : ''}>Мессенджеры</option><option value="none" ${F.contact === 'none' ? 'selected' : ''}>Без контактов</option></select>
+    <select id="fx" class="inp"><option value="">По баллам</option><option value="newest" ${F.sort === 'newest' ? 'selected' : ''}>Сначала новые</option><option value="reviews" ${F.sort === 'reviews' ? 'selected' : ''}>По отзывам</option></select>
+    <label class="flex cursor-pointer items-center gap-2 self-center text-sm text-zinc-400" title="Эти же компании уже собраны под другим ключом — дублировать не нужно"><input id="fsh" type="checkbox" class="size-4 accent-(--acc)" ${F.shared ? 'checked' : ''}> ↺ Только у коллег</label>
   </div>
   ${F.job ? `<div class="mb-3 text-xs text-zinc-400">Показаны лиды одной задачи · <a class="text-(--acc) underline" href="#leads">показать все</a></div>` : ''}
   <div class="card overflow-hidden"><table class="w-full text-sm"><thead class="border-b border-white/10 text-left text-xs text-zinc-500"><tr>
@@ -160,6 +242,9 @@ async function leads(r) {
   let t; $('#fq').oninput = e => { clearTimeout(t); t = setTimeout(() => { F.q = e.target.value; loadLeads(); }, 250); };
   $('#fp').onchange = e => { F.priority = e.target.value; loadLeads(); };
   $('#fs').onchange = e => { F.site = e.target.value; loadLeads(); };
+  $('#fc').onchange = e => { F.contact = e.target.value; loadLeads(); };
+  $('#fx').onchange = e => { F.sort = e.target.value; loadLeads(); };
+  $('#fsh').onchange = e => { F.shared = e.target.checked ? '1' : ''; loadLeads(); };
   loadLeads(); autoBox(); selBar();
 }
 async function loadLeads() {
@@ -172,12 +257,12 @@ async function loadLeads() {
   const C = l => { const c = l.contacts; return [c.phones.length && ic('phone', 'size-4'), (c.tg.length || c.wa.length) && ic('chat', 'size-4 text-(--acc)'), c.vk.length && '<b class="text-[11px]">VK</b>', c.emails.length && ic('mail', 'size-4')].filter(Boolean).join(''); };
   $('#tb').innerHTML = LEADS.length ? LEADS.slice(0, 500).map(l => `<tr onclick="openLead(${l.id})" class="cursor-pointer border-b border-white/5 transition last:border-0 hover:bg-white/5">
     <td class="w-10 p-3 pr-0" onclick="event.stopPropagation()">${l.status === 'new' ? `<input type="checkbox" class="sel size-4 cursor-pointer accent-(--acc)" value="${l.id}" ${SEL.has(l.id) ? 'checked' : ''} onchange="selOne(${l.id}, this.checked)">` : ''}</td>
-    <td class="max-w-0 p-3"><div class="truncate font-medium">${esc(l.name)}</div><div class="truncate text-xs text-zinc-500">${esc(l.rubrics.slice(0, 2).join(', '))} · ${esc(l.cityName)}${l.reviews ? ` · ★ ${l.rating} (${l.reviews})` : ''}</div></td>
+    <td class="max-w-0 p-3"><div class="truncate font-medium">${esc(l.name)}</div><div class="truncate text-xs text-zinc-500">${esc(l.rubrics.slice(0, 2).join(', '))} · ${esc(l.cityName)}${l.reviews ? ` · ★ ${l.rating} (${l.reviews})` : ''}${l.shared ? ` <span class="text-amber-400" title="Эту компанию уже собрал коллега — пригодится, если он её уже обработал">↺ ${esc(l.shared)}</span>` : ''}</div></td>
     <td class="w-24 p-3 md:w-32">${pri(l.priority)} <span class="ml-1 text-xs text-zinc-500">${l.score}</span></td>
     <td class="hidden w-36 p-3 text-xs md:table-cell ${SITE[siteOf(l)][1]}">${SITE[siteOf(l)][0]}</td>
     <td class="hidden w-32 p-3 md:table-cell"><div class="flex items-center gap-2 text-zinc-400">${C(l) || '<span class="text-xs text-zinc-600">—</span>'}</div></td>
     <td class="hidden w-32 p-3 text-xs sm:table-cell ${ST_C[l.status]}">${ST[l.status]}${l.nextAt && l.status === 'written' ? `<div class="text-zinc-500">дожать ${date(l.nextAt)}</div>` : ''}</td></tr>`).join('')
-    : `<tr><td colspan="6" class="p-8 text-center text-zinc-500">Ничего не найдено. ${F.status || F.q || F.priority || F.site ? 'Попробуй сбросить фильтры.' : 'Запусти поиск во вкладке «Поиск».'}</td></tr>`;
+    : `<tr><td colspan="6" class="p-8 text-center text-zinc-500">Ничего не найдено. ${F.status || F.q || F.priority || F.site || F.contact || F.shared ? 'Попробуй сбросить фильтры.' : 'Запусти поиск во вкладке «Поиск».'}</td></tr>`;
 }
 // ---------- Автоотправка ----------
 const SEL = new Set(); let autoT;
@@ -242,6 +327,10 @@ async function sendTg(id, btn) {
 async function openLead(id) {
   const l = await api('/api/leads/' + id);
   const c = l.contacts, s = siteOf(l);
+  const gid = String(l.gisId || '');
+  const firmLink = /^\d+$/.test(gid) ? `https://2gis.ru/${l.city}/firm/${gid}`
+    : gid.startsWith('osm_') ? `https://www.openstreetmap.org/${gid.slice(4).replace('_', '/')}` : '';
+  const hasAny = !!(c.phones.length || c.tg.length || c.wa.length || c.vk.length || c.ig.length || c.emails.length || c.sites.length);
   const digits = p => p.replace(/\D/g, '').replace(/^8/, '7');
   const link = (href, icon, text) => `<a href="${esc(href)}" target="_blank" class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition hover:bg-white/5">${icon}<span class="truncate">${esc(text)}</span></a>`;
   const contacts = [
@@ -259,7 +348,7 @@ async function openLead(id) {
   const nextVal = l.nextAt ? new Date(l.nextAt - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : '';
   $('#drawer').innerHTML = `
   <div class="flex items-start justify-between gap-3 border-b border-white/10 p-5">
-    <div class="min-w-0"><div class="flex flex-wrap items-center gap-2">${pri(l.priority)}<span class="text-xs text-zinc-500">${l.score} баллов</span><span class="text-xs ${SITE[s][1]}">${SITE[s][0]}</span>${l.tgPeer ? `<span class="chip border-sky-500/30 text-sky-300">${ic('send', 'size-3')}Telegram</span>` : ''}</div>
+    <div class="min-w-0"><div class="flex flex-wrap items-center gap-2">${pri(l.priority)}<span class="text-xs text-zinc-500">${l.score} баллов</span><span class="text-xs ${SITE[s][1]}">${SITE[s][0]}</span>${l.tgPeer ? `<span class="chip border-sky-500/30 text-sky-300">${ic('send', 'size-3')}Telegram</span>` : ''}${l.shared ? `<span class="chip border-amber-500/30 text-amber-300" title="Эту компанию уже собрал коллега">↺ у: ${esc(l.shared)}</span>` : ''}</div>
       <h2 class="mt-2 text-xl font-bold leading-tight">${esc(l.name)}</h2><div class="mt-1 text-sm text-zinc-400">${esc(l.rubrics.join(', '))}</div></div>
     <button class="btn !p-2" onclick="closeLead()">${ic('x')}</button></div>
   <div class="flex-1 space-y-5 overflow-y-auto p-5">
@@ -271,7 +360,8 @@ async function openLead(id) {
     </div>
     ${l.lat ? `<div id="mini" class="h-40 overflow-hidden rounded-xl border border-white/10"></div>` : ''}
     <div><div class="lbl">Контакты</div><div class="card !bg-white/[.02] p-1">${contacts}</div>
-      <a class="mt-2 inline-block text-xs text-zinc-500 underline" target="_blank" href="https://2gis.ru/${esc(l.city)}/firm/${esc(l.gisId)}">Открыть в 2ГИС</a></div>
+      ${!hasAny ? `<button class="btn mt-2 w-full" onclick="enrichLead(${l.id}, this)" title="ИИ попробует найти официальный сайт, VK или Telegram этой компании по названию и адресу. Каждая ссылка проверяется на живость.">${ic('spark')}Найти контакты через ИИ</button>` : ''}
+      ${firmLink ? `<a class="mt-2 inline-block text-xs text-zinc-500 underline" target="_blank" href="${esc(firmLink)}">Открыть в ${gid.startsWith('osm_') ? 'OpenStreetMap' : '2ГИС'}</a>` : ''}</div>
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div><div class="lbl">Статус</div><select class="inp" onchange="patchLead(${l.id},{status:this.value})">${Object.entries(ST).map(([k, v]) => `<option value="${k}" ${l.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
       <div><div class="lbl">Напомнить ${tip('Когда вернуться к компании. Ставится само: через 2 дня после твоего сообщения.')}</div><input type="datetime-local" class="inp [color-scheme:dark]" value="${nextVal}" onchange="patchLead(${l.id},{nextAt:this.value?new Date(this.value).getTime():null})"></div>
@@ -316,6 +406,14 @@ async function gen(id, mode, btn) {
   catch (e) { toast(e.message, 1); }
   btn.disabled = false; btn.innerHTML = t;
 }
+async function enrichLead(id, btn) {
+  btn.disabled = true; const h = btn.innerHTML; btn.innerHTML = 'ИИ ищет контакты…';
+  try {
+    const r = await api(`/api/leads/${id}/enrich`, { method: 'POST' });
+    toast(r.found ? `Найдено и проверено контактов: ${r.found}` : 'ИИ не нашёл подтверждённых контактов');
+    openLead(id);
+  } catch (e) { toast(esc(e.message), 1); btn.disabled = false; btn.innerHTML = h; }
+}
 async function logMsg(id, dir) {
   const text = $('#draft').value.trim(); if (!text) return toast(dir === 'in' ? 'Вставь их ответ в поле' : 'Поле пустое', 1);
   await api(`/api/leads/${id}/messages`, { method: 'POST', body: { dir, text } }); openLead(id);
@@ -329,22 +427,60 @@ async function delLead(id) { if (!confirm('Удалить лид?')) return; awa
 
 // ---------- Карта ----------
 const tiles = m => L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19, className: 'dark-tiles' }).addTo(m);
+const distM = (a, b) => { // метры между двумя [lat, lon]
+  const R = 6371e3, r = Math.PI / 180, dLat = (b[0] - a[0]) * r, dLon = (b[1] - a[1]) * r;
+  const s = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+};
 async function mapView() {
   view(`${head('Карта', 'Все найденные компании. Цвет точки — приоритет')}
-  <div class="mb-3 flex gap-4 text-xs text-zinc-400"><span class="flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-rose-400"></i>Горячий</span><span class="flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-amber-300"></i>Тёплый</span><span class="flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-zinc-500"></i>Низкий</span></div>
+  <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-zinc-400">
+    <span class="flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-rose-400"></i>Горячий</span>
+    <span class="flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-amber-300"></i>Тёплый</span>
+    <span class="flex items-center gap-1.5"><i class="size-2.5 rounded-full bg-zinc-500"></i>Низкий</span>
+    <label class="flex items-center gap-1.5">Радиус от центра карты:
+      <select id="mR" class="inp !w-auto !py-1 text-xs"><option value="0">весь город</option><option value="1">1 км</option><option value="2">2 км</option><option value="5">5 км</option><option value="10">10 км</option><option value="25">25 км</option><option value="50">50 км</option></select></label>
+    <label class="flex cursor-pointer items-center gap-1.5"><input id="mHot" type="checkbox" class="size-3.5 accent-(--acc)"> только горячие</label>
+    <span id="mCnt" class="text-zinc-500"></span>
+    <span class="text-zinc-600">покрути карту — фильтр применится к новому центру</span>
+  </div>
   <div id="bigmap" class="card h-[calc(100dvh-260px)] min-h-80 md:h-[calc(100vh-190px)] overflow-hidden"></div>`);
   const all = (await api('/api/leads')).filter(l => l.lat);
   map = L.map('bigmap').setView([56.3269, 44.0059], 11); tiles(map);
   const col = { hot: '#fb7185', warm: '#fcd34d', low: '#71717a' };
-  const pts = all.map(l => L.circleMarker([l.lat, l.lon], { radius: 6, color: col[l.priority], weight: 1.5, fillOpacity: .8 }).addTo(map)
-    .bindPopup(`<b>${esc(l.name)}</b><br><span style="color:#a1a1aa">${esc(l.rubrics.slice(0, 2).join(', '))}</span><br><a href="#" onclick="openLead(${l.id});return false" style="color:var(--acc)">Открыть карточку</a>`));
-  if (pts.length) map.fitBounds(L.featureGroup(pts).getBounds().pad(.1));
+  const layer = L.layerGroup().addTo(map);
+  const pts = all.map(l => ({
+    l,
+    m: L.circleMarker([l.lat, l.lon], { radius: 6, color: col[l.priority], weight: 1.5, fillOpacity: .8 })
+      .bindPopup(`<b>${esc(l.name)}</b><br><span style="color:#a1a1aa">${esc(l.rubrics.slice(0, 2).join(', '))}</span><br><a href="#" onclick="openLead(${l.id});return false" style="color:var(--acc)">Открыть карточку</a>`),
+  }));
+  const applyF = () => {
+    if (!map || route !== 'map') return;
+    const R = +($('#mR')?.value || 0), hotOnly = $('#mHot')?.checked, c = map.getCenter();
+    let n = 0;
+    layer.clearLayers();
+    for (const p of pts) {
+      if (hotOnly && p.l.priority !== 'hot') continue;
+      if (R && distM([c.lat, c.lng], [p.l.lat, p.l.lon]) > R * 1000) continue;
+      p.m.addTo(layer); n++;
+    }
+    if ($('#mCnt')) $('#mCnt').textContent = `${n} из ${pts.length}`;
+  };
+  if (pts.length) map.fitBounds(L.featureGroup(pts.map(p => p.m)).getBounds().pad(.1));
+  map.on('moveend', applyF);
+  $('#mR').onchange = applyF; $('#mHot').onchange = applyF;
+  applyF();
 }
 
 // ---------- Помощь ----------
 function help() {
   const Q = [
     ['С чего начать?', 'Открой «Поиск», выбери город и сферу (например, барбершоп), нажми «Найти». Через пару минут во вкладке «Лиды» появятся компании, отсортированные по приоритету.'],
+    ['Как не искать одно и то же каждый день?', 'Нажми «Сохранить поиск» (можно включить «авто ежедневно» прямо там). Сохранённые поиски лежат под формой: запуск в один клик, а с авто сервер раз в день с 9 до 21 сам перезапустит поиск — уже найденные компании пропустит, новые добавит. Они появятся в «Сегодня» среди горячих.'],
+    ['Что дают «без сетей» и «исключить слова»?', 'Чекбокс «Без сетей и филиалов» отсекает компании с несколькими точками — они почти никогда не отвечают на предложение локального сайта. Поле «Исключить слова» режет по названию: написал «сеть, филиал» — такие лиды не попадут в базу, а счётчик покажет, сколько отсеяно.'],
+    ['Как импортировать свой список?', 'Внизу страницы «Поиск» — блок «Импорт своего списка». Файл CSV или TXT с разделителем ; или , и колонками Название;Адрес;Телефон;Сайт (заголовок необязателен, город — поле рядом). Каждую строку RazOffer найдёт в 2ГИС, дособерёт контакты, проверит сайт и посчитает приоритет. Дубли пропускаются.'],
+    ['Что за второй источник — OpenStreetMap?', 'В форме поиска можно выбрать источник: 2ГИС (с отзывами и рейтингом) или OpenStreetMap — открытая карта, иногда знающая о компаниях, которых нет в 2ГИС. У OSM нет отзывов, поэтому приоритет там считается по сайту и контактам. Компании, найденные в обоих источниках, не дублируются.'],
+    ['Зачем фильтр «↺ Только у коллег»?', 'Если в команде несколько ключей, один и тот же бизнес собирается у всех. Метка «↺ имя» в списке показывает, что компанию уже собрал коллега, а фильтр позволяет убрать такие дубли из своей выборки.'],
     ['Что значит приоритет?', 'Это баллы. Плюс — если сайта нет, вместо сайта шаблонная страница (Taplink, YCLIENTS, QR-меню) или сайт не открывается, много отзывов, есть Telegram или WhatsApp, высокий рейтинг. Минус — свой нормальный сайт, сеть с филиалами, нет контактов. 45+ — горячий, 20+ — тёплый.'],
     ['Почему поиск идёт медленно?', 'Специально: примерно 2 секунды на компанию. Если собирать быстрее, 2ГИС начнёт блокировать сервер. 36 компаний — около полутора минут.'],
     ['Как писать компаниям?', 'Открой карточку → «Первое сообщение» → поправь текст. Если Telegram подключён — нажми «Отправить в Telegram», и всё. Если нет — нажми иконку Telegram или WhatsApp внизу: текст скопируется (в WhatsApp вставится сам), отправь его и нажми «Я отправил». Через 2 дня лид появится в «Пора дожать».'],

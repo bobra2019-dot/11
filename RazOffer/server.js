@@ -5,12 +5,15 @@ const path = require('path');
 const crypto = require('crypto');
 const store = require('./lib/store');
 const gis = require('./lib/gis');
+const osm = require('./lib/osm');
 const ai = require('./lib/ai');
 const demo = require('./lib/demo');
 const { siteType, score, isFood, mainSite } = require('./lib/score');
-const { checkSite } = require('./lib/enrich');
+const enrich = require('./lib/enrich');
+const { expand, norm } = require('./lib/queries');
 const CITIES = require('./lib/cities');
 const tg = require('./lib/tg');
+const SOURCES = { gis, osm };
 
 const PORT = +process.env.PORT || 3100;
 const PUBLIC = path.join(__dirname, 'public');
@@ -45,6 +48,56 @@ function rescore(l) {
 }
 const STATUSES = ['new', 'written', 'replied', 'meeting', 'client', 'rejected', 'skip'];
 
+// ---------- дедуп: нормализация и индексы задачи ----------
+const nPhone = p => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
+const nKey = (city, name, addr) => (city || '') + '|' + norm(name) + '|' + norm(addr);
+
+// свой дубль — пропускаем, чужой (другого ключа) — метка «уже у коллеги»
+function buildIdx(uid) {
+  const ownA = new Map(), ownN = new Map(), ownP = new Map(), ownG = new Map(), othA = new Map(), othP = new Map();
+  const add = l => {
+    const kA = nKey(l.city, l.name, l.address), kN = (l.city || '') + '|' + norm(l.name);
+    if (l.uid === uid) {
+      if (!ownA.has(kA)) ownA.set(kA, l);
+      if (!ownN.has(kN)) ownN.set(kN, l);
+      ownG.set(String(l.gisId), l);
+      for (const p of l.contacts?.phones || []) { const np = nPhone(p); if (np && !ownP.has(np)) ownP.set(np, l); }
+    } else {
+      if (!othA.has(kA)) othA.set(kA, l);
+      for (const p of l.contacts?.phones || []) { const np = nPhone(p); if (np && !othP.has(np)) othP.set(np, l); }
+    }
+  };
+  for (const l of db().leads) add(l);
+  return {
+    add,
+    gis: id => ownG.has(String(id)),
+    addr: (city, name, a) => ownA.get(nKey(city, name, a)),
+    name: (city, n) => ownN.get((city || '') + '|' + norm(n)),
+    phone: np => ownP.get(np),
+    sharedAddr: (city, name, a) => othA.get(nKey(city, name, a)),
+    sharedPhone: np => othP.get(np),
+  };
+}
+function sharedLead(idx, city, name, addr, phones) {
+  const sh = idx.sharedAddr(city, name, addr) || phones.map(np => idx.sharedPhone(np)).find(Boolean);
+  return sh ? (db().users.find(x => x.id === sh.uid)?.name || 'коллега') : '';
+}
+// похожесть названий для импорта: пересечение слов
+function sim(a, b) {
+  const A = new Set(norm(a).split(' ').filter(w => w.length > 1)), B = new Set(norm(b).split(' ').filter(w => w.length > 1));
+  if (!A.size || !B.size) return 0;
+  let hit = 0; for (const w of A) if (B.has(w)) hit++;
+  return hit / Math.max(A.size, B.size);
+}
+function mergeContacts(l, found) {
+  let n = 0;
+  for (const [k, vals] of Object.entries(found || {})) {
+    if (!Array.isArray(l.contacts[k]) || !Array.isArray(vals)) continue;
+    for (const v of vals) if (v && !l.contacts[k].includes(v)) { l.contacts[k].push(v); n++; }
+  }
+  return n;
+}
+
 // ---------- очередь сбора (одна задача за раз, бережно к 2ГИС) ----------
 let running = false;
 async function runQueue() {
@@ -54,47 +107,150 @@ async function runQueue() {
     while ((job = db().jobs.find(j => j.status === 'queued'))) await runJob(job);
   } finally { running = false; }
 }
+function createJob(uid, o) {
+  const queries = o.kind === 'import' ? [] : (o.expand === false ? [String(o.query || '').trim()] : expand(o.query));
+  if (!queries.length) queries.push(String(o.query || '').trim());
+  const job = {
+    id: store.id(), uid, city: o.city, cityName: cityName(o.city), query: String(o.query || 'импорт').slice(0, 120),
+    kind: o.kind || 'search', source: SOURCES[o.source] ? o.source : 'gis', queries,
+    noChains: !!o.noChains, exclude: String(o.exclude || '').slice(0, 200),
+    maxPages: Math.max(1, Math.min(+o.pages || 3, 65)),
+    status: 'queued', seen: 0, added: 0, dupes: 0, excluded: 0, hot: 0, total: 0, expect: 0, created: now(),
+  };
+  if (o.kind === 'import') { job.rows = o.rows; job.expect = o.rows.length; }
+  db().jobs.push(job); store.save(); runQueue();
+  return job;
+}
 async function runJob(job) {
   job.status = 'running'; job.started = now(); store.save();
   try {
-    let page = 1, pages = 1;
-    do {
-      const r = await gis.searchPage(job.city, job.query, page);
-      pages = Math.min(r.pages, job.maxPages); job.total = r.total; job.pages = pages;
-      for (const b of r.items) {
-        if (job.status === 'cancel') throw new Error('Остановлено');
-        job.seen++;
-        const exists = db().leads.find(l => l.uid === job.uid && l.gisId === b.gisId);
-        if (exists) { job.dupes++; store.save(); continue; }
-        await gis.sleep(1200 + Math.random() * 800);
-        let f;
-        try { f = await gis.firm(job.city, b.gisId); } catch { f = { ...b, contacts: { phones: [], emails: [], tg: [], wa: [], vk: [], ig: [], other: [], sites: [] } }; }
-        const lead = {
-          id: store.id(), uid: job.uid, jobId: job.id, ...f, city: job.city, cityName: cityName(job.city), query: job.query,
-          siteType: siteType(f.contacts.sites), siteStatus: null, owner: '', status: 'new', note: '', nextAt: null,
-          created: now(), updated: now(),
-        };
-        if (lead.siteType === 'own') {
-          const c = await checkSite(mainSite(lead.contacts.sites));
-          lead.siteStatus = c.status;
-          if (c.found) for (const k of Object.keys(c.found)) for (const v of c.found[k]) if (!lead.contacts[k].includes(v)) lead.contacts[k].push(v);
-        }
-        db().leads.push(rescore(lead));
-        job.added++; if (lead.priority === 'hot') job.hot++;
-        store.save();
-      }
-      page++;
-      if (page <= pages) await gis.sleep(2000 + Math.random() * 1000);
-    } while (page <= pages);
+    if (job.kind === 'import') await runImport(job);
+    else await runSearch(job);
     job.status = 'done';
   } catch (e) {
     job.status = job.status === 'cancel' ? 'cancelled' : 'error'; job.error = e.message;
   }
   job.finished = now(); store.save();
 }
+
+async function runSearch(job) {
+  const src = SOURCES[job.source] || gis;
+  const idx = buildIdx(job.uid);
+  const excl = norm(job.exclude).split(' ').filter(w => w.length > 1);
+  const queries = job.queries?.length ? job.queries : [job.query];
+  const perItem = job.source === 'osm' ? 250 + Math.random() * 250 : 1200 + Math.random() * 800;
+  for (const query of queries) {
+    if (job.status === 'cancel') throw new Error('Остановлено');
+    let page = 1, pages = 1;
+    do {
+      const r = await src.searchPage(job.city, query, page);
+      pages = Math.min(r.pages, job.maxPages); job.total = r.total;
+      if (page === 1) job.expect = (job.expect || 0) + Math.min(r.total || r.items.length, pages * 12);
+      for (const b of r.items) {
+        if (job.status === 'cancel') throw new Error('Остановлено');
+        job.seen++;
+        if (job.noChains && b.branches > 1) { job.excluded++; store.save(); continue; }
+        if (excl.length && excl.some(w => norm(b.name).includes(w))) { job.excluded++; store.save(); continue; }
+        const sameName = idx.name(job.city, b.name);
+        if (idx.gis(b.gisId) || idx.addr(job.city, b.name, b.address) || (sameName && (sameName.branches > 1 || b.branches > 1))) {
+          job.dupes++; store.save(); continue;
+        }
+        await gis.sleep(perItem);
+        let f;
+        try { f = await src.firm(job.city, b.gisId); } catch { f = { ...b, contacts: { phones: [], emails: [], tg: [], wa: [], vk: [], ig: [], other: [], sites: [] } }; }
+        const phones = (f.contacts.phones || []).map(nPhone).filter(Boolean);
+        if (phones.some(np => idx.phone(np))) { job.dupes++; store.save(); continue; }
+        const lead = {
+          id: store.id(), uid: job.uid, jobId: job.id, ...f, city: job.city, cityName: cityName(job.city), query, source: job.source,
+          siteType: siteType(f.contacts.sites), siteStatus: null, owner: '', status: 'new', note: '', nextAt: null,
+          created: now(), updated: now(),
+        };
+        if (lead.siteType === 'own') {
+          const url = mainSite(lead.contacts.sites);
+          const c = url ? await enrich.checkSite(url) : { status: null, found: null };
+          lead.siteStatus = c.status;
+          if (c.found) mergeContacts(lead, c.found);
+        }
+        lead.shared = sharedLead(idx, job.city, lead.name, lead.address, phones);
+        db().leads.push(rescore(lead)); idx.add(lead);
+        job.added++; if (lead.priority === 'hot') job.hot++;
+        if (lead.priority === 'hot') pushNotify(job.uid, `🔥 Горячий лид: ${lead.name} · ${lead.cityName}`);
+        store.save();
+      }
+      page++;
+      if (page <= pages && job.source !== 'osm') await gis.sleep(2000 + Math.random() * 1000);
+    } while (page <= pages);
+    if (job.source !== 'osm') await gis.sleep(1200 + Math.random() * 800); // пауза между вариантами запроса
+  }
+}
+
+// импорт своего списка: обогащаем из 2ГИС, проверяем сайт, считаем скор
+async function runImport(job) {
+  const idx = buildIdx(job.uid);
+  job.expect = job.rows.length;
+  for (const row of job.rows) {
+    if (job.status === 'cancel') throw new Error('Остановлено');
+    job.seen++;
+    let city = job.city;
+    if (row.city) { const c = CITIES.find(x => x[1].toLowerCase() === String(row.city).toLowerCase()); if (c) city = c[0]; }
+    const rowPhones = String(row.phone || '').split(/[,;]/).map(nPhone).filter(Boolean);
+    if (idx.addr(city, row.name, row.address) || rowPhones.some(np => idx.phone(np))) { job.dupes++; store.save(); continue; }
+    let f = null;
+    try {
+      const r = await gis.searchPage(city, row.name, 1);
+      const cand = r.items.map(x => ({ x, s: sim(row.name, x.name) })).sort((a, b) => b.s - a.s)[0];
+      if (cand && cand.s >= 0.5) {
+        await gis.sleep(1000 + Math.random() * 500);
+        f = await gis.firm(city, cand.x.gisId);
+      }
+      await gis.sleep(700 + Math.random() * 400);
+    } catch { f = null; }
+    if (f && idx.gis(f.gisId)) { job.dupes++; store.save(); continue; }
+    const contacts = { phones: [], emails: [], tg: [], wa: [], vk: [], ig: [], other: [], sites: [] };
+    for (const p of String(row.phone || '').split(/[,;]/).map(s => s.trim()).filter(Boolean)) if (!contacts.phones.includes(p)) contacts.phones.push(p);
+    if (row.site) contacts.sites.push(String(row.site).trim());
+    if (f) mergeContacts({ contacts }, f.contacts);
+    const lead = {
+      id: store.id(), uid: job.uid, jobId: job.id, gisId: f?.gisId || 'imp-' + store.id(),
+      name: f?.name || row.name, address: f?.address || row.address || '', lat: f?.lat, lon: f?.lon,
+      rubrics: f?.rubrics || [], rating: f?.rating || 0, reviews: f?.reviews || 0, branches: f?.branches || 1,
+      city, cityName: cityName(city), query: 'импорт', source: 'import', contacts,
+      siteType: siteType(contacts.sites), siteStatus: null, owner: '', status: 'new', note: '', nextAt: null,
+      created: now(), updated: now(),
+    };
+    if (lead.siteType === 'own') {
+      const url = mainSite(contacts.sites);
+      const c = url ? await enrich.checkSite(url) : { status: null, found: null };
+      lead.siteStatus = c.status;
+      if (c.found) mergeContacts(lead, c.found);
+    }
+    lead.shared = sharedLead(idx, city, lead.name, lead.address, contacts.phones.map(nPhone).filter(Boolean));
+    db().leads.push(rescore(lead)); idx.add(lead);
+    job.added++; if (lead.priority === 'hot') job.hot++;
+    store.save();
+    await gis.sleep(1200 + Math.random() * 800);
+  }
+}
 // после перезапуска сервера возобновляем незаконченное
 db().jobs.filter(j => j.status === 'running').forEach(j => j.status = 'queued');
 setTimeout(runQueue, 1000);
+
+// ---------- уведомления в Telegram («Избранное»): очередь с троттлингом ----------
+const nq = {};
+function pushNotify(uid, text) {
+  try { if (!tg.status(uid).connected) return; } catch { return; }
+  const a = (nq[uid] ||= []);
+  if (a.length >= 6) return;
+  a.push(String(text).slice(0, 300));
+}
+setInterval(() => {
+  for (const uid of Object.keys(nq)) {
+    const a = nq[uid]; if (!a.length) continue;
+    const chunk = a.splice(0, 3);
+    if (a.length) { chunk.push('…и ещё ' + a.length); a.length = 0; }
+    tg.notify(uid, chunk.join('\n')).catch(() => {});
+  }
+}, 12e4);
 
 // ---------- HTTP ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
@@ -151,13 +307,70 @@ on('DELETE', '/api/keys/:id', (req, res, { p }) => {
 on('POST', '/api/jobs', (req, res, { u, b }) => {
   const city = String(b.city || '').trim(), query = String(b.query || '').trim();
   if (!/^[a-z_]+$/.test(city) || !query) return send(res, 400, { error: 'Укажи город и сферу' });
-  const job = { id: store.id(), uid: u.id, city, cityName: cityName(city), query, maxPages: Math.max(1, Math.min(+b.pages || 3, 65)), status: 'queued', seen: 0, added: 0, dupes: 0, hot: 0, total: 0, created: now() };
-  db().jobs.push(job); store.save(); runQueue(); send(res, 200, job);
+  send(res, 200, createJob(u.id, { city, query, pages: b.pages, source: b.source, expand: b.expand !== false, noChains: b.noChains, exclude: b.exclude }));
 });
 on('GET', '/api/jobs', (req, res, { u }) => send(res, 200, db().jobs.filter(j => j.uid === u.id).slice(-30).reverse()));
 on('POST', '/api/jobs/:id/cancel', (req, res, { u, p }) => {
   const j = db().jobs.find(x => x.id === +p.id && x.uid === u.id); if (!j) return send(res, 404, {});
   j.status = j.status === 'queued' ? 'cancelled' : 'cancel'; store.save(); send(res, 200, j);
+});
+
+// ---------- сохранённые поиски (пресеты) + автозапуск ----------
+const presets = uid => (db().settings[uid] ||= {}).presets ||= [];
+on('GET', '/api/presets', (req, res, { u }) => send(res, 200, presets(u.id)));
+on('POST', '/api/presets', (req, res, { u, b }) => {
+  const city = String(b.city || '').trim(), query = String(b.query || '').trim();
+  if (!/^[a-z_]+$/.test(city) || !query) return send(res, 400, { error: 'Укажи город и сферу' });
+  const p = {
+    id: store.id(), city, cityName: cityName(city), query, pages: Math.max(1, Math.min(+b.pages || 3, 65)),
+    source: SOURCES[b.source] ? b.source : 'gis', expand: b.expand !== false, noChains: !!b.noChains,
+    exclude: String(b.exclude || '').slice(0, 200), auto: !!b.auto, lastRun: 0, created: now(),
+  };
+  presets(u.id).push(p); store.save(); send(res, 200, p);
+});
+on('PATCH', '/api/presets/:id', (req, res, { u, p, b }) => {
+  const pr = presets(u.id).find(x => x.id === +p.id); if (!pr) return send(res, 404, { error: 'Нет пресета' });
+  if ('auto' in b) pr.auto = !!b.auto;
+  if ('pages' in b) pr.pages = Math.max(1, Math.min(+b.pages || 3, 65));
+  if ('noChains' in b) pr.noChains = !!b.noChains;
+  if ('exclude' in b) pr.exclude = String(b.exclude || '').slice(0, 200);
+  store.save(); send(res, 200, pr);
+});
+on('DELETE', '/api/presets/:id', (req, res, { u, p }) => {
+  const list = presets(u.id), pr = list.find(x => x.id === +p.id); if (!pr) return send(res, 404, { error: 'Нет пресета' });
+  db().settings[u.id].presets = list.filter(x => x !== pr); store.save(); send(res, 200, { ok: true });
+});
+on('POST', '/api/presets/:id/run', (req, res, { u, p }) => {
+  const pr = presets(u.id).find(x => x.id === +p.id); if (!pr) return send(res, 404, { error: 'Нет пресета' });
+  pr.lastRun = now();
+  send(res, 200, createJob(u.id, pr));
+});
+// авто: раз в день, в рабочее время, по одному живому дублю не плодим
+setInterval(() => {
+  const h = mskHour(), t0 = new Date().setHours(0, 0, 0, 0);
+  if (h < 9 || h >= 21) return;
+  let changed = false;
+  for (const [uid, s] of Object.entries(db().settings)) {
+    for (const p of s.presets || []) {
+      if (!p.auto || (p.lastRun || 0) >= t0) continue;
+      if (db().jobs.some(j => j.uid === +uid && ['queued', 'running'].includes(j.status) && j.city === p.city && j.query === p.query)) continue;
+      p.lastRun = now(); changed = true;
+      createJob(+uid, p);
+    }
+  }
+  if (changed) store.save();
+}, 60e3);
+
+// ---------- импорт своего списка (CSV → лиды) ----------
+on('POST', '/api/import', (req, res, { u, b }) => {
+  const city = String(b.city || '').trim();
+  if (!/^[a-z_]+$/.test(city)) return send(res, 400, { error: 'Укажи город' });
+  const rows = (Array.isArray(b.rows) ? b.rows : []).map(r => ({
+    name: String(r.name || '').slice(0, 120), address: String(r.address || '').slice(0, 200),
+    phone: String(r.phone || '').slice(0, 60), site: String(r.site || '').slice(0, 200), city: String(r.city || '').slice(0, 60),
+  })).filter(r => r.name.trim()).slice(0, 300);
+  if (!rows.length) return send(res, 400, { error: 'Нет строк с названием' });
+  send(res, 200, createJob(u.id, { kind: 'import', city, query: 'импорт', rows }));
 });
 
 // лиды
@@ -168,8 +381,14 @@ on('GET', '/api/leads', (req, res, { u, q }) => {
   if (q.site) L = L.filter(l => (l.siteStatus === 'dead' ? 'dead' : l.siteType) === q.site);
   if (q.city) L = L.filter(l => l.city === q.city);
   if (q.job) L = L.filter(l => l.jobId === +q.job);
+  if (q.contact === 'phone') L = L.filter(l => l.contacts.phones.length);
+  if (q.contact === 'mess') L = L.filter(l => l.contacts.tg.length || l.contacts.wa.length);
+  if (q.contact === 'none') L = L.filter(l => !l.contacts.phones.length && !l.contacts.tg.length && !l.contacts.wa.length && !l.contacts.vk.length && !l.contacts.emails.length && !l.contacts.sites.length);
+  if (q.shared) L = L.filter(l => l.shared);
   if (q.q) { const s = q.q.toLowerCase(); L = L.filter(l => (l.name + ' ' + l.address + ' ' + l.rubrics.join(' ')).toLowerCase().includes(s)); }
-  L.sort((a, b) => b.score - a.score || b.reviews - a.reviews);
+  if (q.sort === 'newest') L.sort((a, b) => b.created - a.created);
+  else if (q.sort === 'reviews') L.sort((a, b) => b.reviews - a.reviews || b.score - a.score);
+  else L.sort((a, b) => b.score - a.score || b.reviews - a.reviews);
   send(res, 200, L);
 });
 const own = (u, id) => db().leads.find(l => l.id === +id && l.uid === u.id);
@@ -191,7 +410,11 @@ function addMsg(l, dir, text, channel = '', extra = {}) {
   const m = { id: store.id(), leadId: l.id, dir: dir === 'in' ? 'in' : 'out', text: String(text || '').slice(0, 4000), channel, created: now(), ...extra };
   db().messages.push(m);
   if (m.dir === 'out') { if (['new', 'written'].includes(l.status)) l.status = 'written'; l.nextAt = now() + 2 * DAY; }
-  else { if (['new', 'written'].includes(l.status)) l.status = 'replied'; l.nextAt = now(); l.unread = true; }
+  else {
+    if (['new', 'written'].includes(l.status)) l.status = 'replied';
+    l.nextAt = now(); l.unread = true;
+    if (channel === 'tg') pushNotify(l.uid, `💬 ${l.name} — ответ в Telegram`);
+  }
   l.updated = now(); store.save(); return m;
 }
 on('POST', '/api/leads/:id/messages', (req, res, { u, p, b }) => {
@@ -280,11 +503,78 @@ async function autoTick() {
 }
 setInterval(autoTick, 15e3);
 
+// ---------- дозаполнение: чужие сайты умирают, пустые лиды обогащаются ----------
+async function recheckSites() {
+  const cand = db().leads.filter(l => l.siteType === 'own' && l.siteStatus !== 'dead' && (!l.siteChecked || now() - l.siteChecked > 7 * DAY)).slice(0, 12);
+  for (const l of cand) {
+    l.siteChecked = now();
+    try {
+      const url = mainSite(l.contacts.sites);
+      if (url) {
+        const c = await enrich.checkSite(url);
+        if (c.status && c.status !== l.siteStatus) {
+          l.siteStatus = c.status; rescore(l);
+          if (c.status === 'dead') pushNotify(l.uid, `⚠️ Сайт «${l.name}» не открывается — самое время написать`);
+        }
+        if (c.found) mergeContacts(l, c.found);
+      }
+    } catch {}
+    await gis.sleep(700);
+  }
+  if (cand.length) store.save();
+}
+async function autoEnrich() {
+  for (const [uid, s] of Object.entries(db().settings)) {
+    const cfg = s.ai; if (!cfg?.apiKey) continue;
+    const list = db().leads.filter(l => l.uid === +uid && l.status === 'new' && !l.enriched
+      && ['hot', 'warm'].includes(l.priority)
+      && !(l.contacts.phones.length || l.contacts.tg.length || l.contacts.wa.length || l.contacts.vk.length || l.contacts.emails.length || l.contacts.sites.length)
+    ).slice(0, 3);
+    for (const l of list) {
+      l.enriched = now();
+      try {
+        const found = await enrich.aiFind(m => ai.chat(cfg, m), l);
+        if (mergeContacts(l, found)) {
+          l.siteType = siteType(l.contacts.sites);
+          if (l.siteType === 'own' && !l.siteStatus) l.siteStatus = 'ok';
+          rescore(l);
+        }
+      } catch (e) { console.error('autoEnrich', e.message); }
+      store.save();
+      await gis.sleep(500);
+    }
+  }
+}
+let maintBusy = false;
+async function maintain() {
+  if (maintBusy) return; maintBusy = true;
+  try { await recheckSites(); await autoEnrich(); }
+  catch (e) { console.error('maintain', e); }
+  maintBusy = false;
+}
+setInterval(maintain, 6 * 3600e3);
+setTimeout(maintain, 15 * 60e3);
+
 on('POST', '/api/leads/:id/ai', async (req, res, { u, p, b }) => {
   const l = own(u, p.id); if (!l) return send(res, 404, {});
   const cfg = db().settings[u.id]?.ai;
   try { send(res, 200, { text: await ai.message(cfg, l, b.mode, db().messages.filter(m => m.leadId === l.id)), ai: !!cfg?.apiKey }); }
   catch (e) { send(res, 200, { text: ai.template(l, b.mode), error: 'ИИ не ответил, взят шаблон: ' + e.message }); }
+});
+// ИИ ищет официальные страницы компании по названию и адресу, ссылки проверяются на живость
+on('POST', '/api/leads/:id/enrich', async (req, res, { u, p }) => {
+  const l = own(u, p.id); if (!l) return send(res, 404, { error: 'Нет лида' });
+  const cfg = db().settings[u.id]?.ai;
+  if (!cfg?.apiKey) return send(res, 400, { error: 'ИИ не настроен: Настройки → ИИ' });
+  l.enriched = now();
+  try {
+    const found = await enrich.aiFind(m => ai.chat(cfg, m), l);
+    const n = mergeContacts(l, found);
+    l.siteType = siteType(l.contacts.sites);
+    if (l.siteType === 'own' && !l.siteStatus) l.siteStatus = 'ok';
+    rescore(l); l.updated = now(); store.save();
+    send(res, 200, { found: n, lead: l });
+  } catch (e) { send(res, 400, { error: e.message }); }
 });
 on('POST', '/api/leads/:id/demo', async (req, res, { u, p }) => {
   const l = own(u, p.id); if (!l) return send(res, 404, {});

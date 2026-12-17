@@ -197,4 +197,12 @@ async function send(uid, lead, text) {
   } catch (e) { throw new Error(human(e)); }
 }
 
-module.exports = { boot, start, resend, qrStart, qrState, code, password, logout, status, setLimit, send };
+// ---- уведомления себе («Избранное»): горячие лиды и ответы ----
+async function notify(uid, text) {
+  const client = clients[uid];
+  if (!client) return false;
+  try { await client.sendMessage('me', { message: String(text).slice(0, 1500) }); return true; }
+  catch { return false; }
+}
+
+module.exports = { boot, start, resend, qrStart, qrState, code, password, logout, status, setLimit, send, notify };

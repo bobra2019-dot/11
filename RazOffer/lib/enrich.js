@@ -20,4 +20,37 @@ async function checkSite(url) {
     };
   } catch { return { status: 'dead' }; }
 }
-module.exports = { checkSite };
+
+// ИИ подсказывает ссылки на официальные страницы компании, мы проверяем каждую
+// и оставляем только живые. chat — функция вида messages => ai.chat(cfg, messages).
+async function aiFind(chat, l) {
+  const prompt = [
+    `Название: ${l.name}`, `Город: ${l.cityName || l.city}`, `Адрес: ${l.address}`,
+    `Сфера: ${(l.rubrics || []).join(', ')}`,
+  ].join('\n');
+  const txt = await chat([
+    { role: 'system', content: 'Ты ищешь официальные страницы компаний. Отвечай только валидным JSON, без пояснений и без markdown.' },
+    { role: 'user', content: `${prompt}\n\nВерни JSON вида {"urls":["https://vk.com/...","https://t.me/..."]} — до 4 ссылок на официальный сайт, VK, Telegram или Instagram именно этого бизнеса. Вставляй только страницы, в существовании которых ты уверен и которые принадлежат этой компании. Не придумывай: при сомнении верни {"urls":[]}.` },
+  ]);
+  if (!txt) return {};
+  let urls = [];
+  try { urls = JSON.parse(String(txt).replace(/```json|```/g, '').trim()).urls || []; } catch { return {}; }
+  const out = {};
+  for (const raw of urls.slice(0, 4)) {
+    const u = String(raw).trim();
+    if (!/^https?:\/\//i.test(u)) continue;
+    let h = '';
+    try { h = new URL(u).hostname.replace(/^www\./, ''); } catch { continue; }
+    const c = await checkSite(u);
+    if (c.status !== 'ok') continue; // мёртвые и несуществующие отбрасываем
+    const bucket = /(^|\.)t\.me$/.test(h) ? 'tg' : /(^|\.)wa\.me$/.test(h) ? 'wa'
+      : /(^|\.)vk\.(com|ru)$/.test(h) ? 'vk' : /(^|\.)instagram\.com$/.test(h) ? 'ig'
+      : /(^|\.)youtube\.com$|(^|\.)tiktok\.com$|(^|\.)dzen\.ru$|(^|\.)avito\.ru$/.test(h) ? 'other' : 'sites';
+    (out[bucket] ||= []).push(u);
+    if (bucket === 'sites' && c.found) for (const k of Object.keys(c.found)) for (const v of c.found[k]) (out[k] ||= []).push(v);
+  }
+  for (const k of Object.keys(out)) out[k] = [...new Set(out[k])];
+  return out;
+}
+
+module.exports = { checkSite, aiFind };
