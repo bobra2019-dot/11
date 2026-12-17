@@ -410,23 +410,21 @@ body{background:var(--ink);color:var(--cream);font-family:Inter,-apple-system,"S
 .hcta{background:var(--e5);color:var(--ink);font-weight:700;font-size:13px;padding:9px 18px;border-radius:99px;transition:.25s}
 .hcta:hover{background:var(--e4);transform:translateY(-1px)}
 @media(max-width:720px){.hnav{display:none}}
-.hero{min-height:92vh;display:flex;align-items:center;position:relative;overflow:hidden;padding:118px 0 72px;
-background:radial-gradient(900px 520px at 80% 16%,rgba(232,132,44,.30),transparent 62%),radial-gradient(760px 460px at 10% 88%,rgba(207,106,23,.20),transparent 65%),linear-gradient(180deg,#14100c,#1c1611)}
-.hero:after{content:"\\1F525";position:absolute;right:5vw;bottom:6vh;font-size:min(30vw,300px);opacity:.12;animation:emb 5.5s ease-in-out infinite;pointer-events:none;line-height:1}
-@keyframes emb{50%{transform:translateY(-18px) rotate(5deg);opacity:.19}}
+.hero{min-height:94vh;display:flex;align-items:center;position:relative;overflow:hidden;padding:118px 0 76px;background:#14100c url("/resto/hero.jpg") center 34%/cover no-repeat}
+.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,16,12,.86) 0%,rgba(20,16,12,.46) 48%,#14100c 100%)}
 .hwrap{max-width:1080px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
-.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);backdrop-filter:blur(8px);padding:8px 16px;border-radius:99px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--e3);animation:fu .9s .05s both}
-.hero h1{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:clamp(42px,7.2vw,82px);line-height:1.05;margin:26px 0 0;max-width:840px;animation:fu .9s .15s both}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);backdrop-filter:blur(8px);padding:8px 16px;border-radius:99px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--e3);animation:fu .9s .05s both}
+.hero h1{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:clamp(42px,7.2vw,82px);line-height:1.05;margin:26px 0 0;max-width:860px;animation:fu .9s .15s both}
 .hero h1 i{color:var(--e4)}
-.hero .sub{margin-top:22px;max-width:580px;font-size:17px;line-height:1.75;color:rgba(246,241,231,.75);animation:fu .9s .25s both}
+.hero .sub{margin-top:22px;max-width:580px;font-size:17px;line-height:1.75;color:rgba(246,241,231,.82);animation:fu .9s .25s both;text-shadow:0 2px 18px rgba(0,0,0,.5)}
 .btns{display:flex;flex-wrap:wrap;gap:14px;margin-top:36px;animation:fu .9s .35s both}
 @keyframes fu{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
 .b{border-radius:99px;padding:15px 30px;font-weight:700;font-size:15px;transition:.25s;display:inline-block}
 .b.main{background:var(--e5);color:var(--ink)}
 .b.main:hover{background:var(--e4);transform:translateY(-3px);box-shadow:0 14px 36px rgba(232,132,44,.35)}
-.b:not(.main){border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.05);color:var(--cream);backdrop-filter:blur(6px)}
-.b:not(.main):hover{background:rgba(255,255,255,.14);transform:translateY(-3px)}
-.meta{display:flex;flex-wrap:wrap;gap:12px 34px;margin-top:52px;font-size:13.5px;color:rgba(246,241,231,.65);animation:fu .9s .45s both}
+.b:not(.main){border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.07);color:var(--cream);backdrop-filter:blur(6px)}
+.b:not(.main):hover{background:rgba(255,255,255,.16);transform:translateY(-3px)}
+.meta{display:flex;flex-wrap:wrap;gap:12px 34px;margin-top:52px;font-size:13.5px;color:rgba(246,241,231,.75);animation:fu .9s .45s both;text-shadow:0 1px 12px rgba(0,0,0,.6)}
 .meta b{color:var(--e3);font-weight:600}
 .mq{overflow:hidden;border-top:1px solid rgba(255,255,255,.09);border-bottom:1px solid rgba(255,255,255,.09);background:var(--soft);padding:16px 0}
 .mq-t{display:flex;gap:36px;width:max-content;animation:mqm 32s linear infinite;font-family:"Playfair Display",Georgia,serif;font-size:19px;color:rgba(251,191,107,.85);white-space:nowrap}
@@ -443,17 +441,20 @@ background:radial-gradient(900px 520px at 80% 16%,rgba(232,132,44,.30),transpare
 .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:20px}
 .dish{border:1px solid rgba(255,255,255,.1);border-radius:18px;overflow:hidden;background:rgba(255,255,255,.03);transition:.35s}
 .dish:hover{border-color:rgba(232,132,44,.45);transform:translateY(-6px);box-shadow:0 24px 52px rgba(0,0,0,.45)}
-.dish .ph{height:150px;display:grid;place-items:center;font-size:44px;background:linear-gradient(135deg,rgba(232,132,44,.30),var(--soft) 62%,var(--ink));position:relative}
-.dish .ph span{animation:fl 3s ease-in-out infinite;filter:drop-shadow(0 0 14px rgba(232,132,44,.5))}
-.dish .pr{position:absolute;top:12px;right:12px;background:rgba(20,16,12,.88);color:var(--e3);font-weight:700;font-size:13.5px;padding:5px 13px;border-radius:99px;border:1px solid rgba(255,255,255,.12)}
+.dish .ph{height:178px;position:relative;overflow:hidden;background:var(--lift)}
+.dish .ph img{width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
+.dish:hover .ph img{transform:scale(1.07)}
+.dish .pr{position:absolute;top:12px;right:12px;background:rgba(20,16,12,.88);color:var(--e3);font-weight:700;font-size:13.5px;padding:5px 13px;border-radius:99px;border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(6px)}
 .dish .bd{padding:18px}
 .dish h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:20px;line-height:1.25}
 .dish p{margin-top:8px;font-size:13.5px;line-height:1.65;color:rgba(246,241,231,.65)}
 .story{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
-@media(max-width:840px){.story{grid-template-columns:1fr;gap:36px}}
-.scard{border:1px solid rgba(255,255,255,.1);border-radius:26px;background:linear-gradient(160deg,var(--lift),var(--soft));padding:40px;position:relative;overflow:hidden}
-.scard:before{content:"\\1F525";position:absolute;right:-16px;bottom:-30px;font-size:140px;opacity:.13;pointer-events:none;line-height:1}
-.scard h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:27px;position:relative}
+@media(max-width:840px){.story{grid-template-columns:1fr;gap:44px}}
+.sphoto{position:relative;border-radius:24px;overflow:visible;margin-bottom:26px}
+.sphoto>img{width:100%;height:430px;object-fit:cover;border-radius:24px;display:block}
+.fcard{position:absolute;left:24px;bottom:-24px;background:var(--ink);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:18px 26px;box-shadow:0 26px 60px rgba(0,0,0,.55)}
+.fcard b{display:block;font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:38px;color:var(--e3);line-height:1.1}
+.fcard span{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,231,.55)}
 .story .txt p{color:rgba(246,241,231,.72);line-height:1.8;margin-top:16px;font-size:15.5px}
 .feat{display:grid;gap:16px;margin-top:28px}
 .f{display:flex;gap:14px;align-items:flex-start}
@@ -469,9 +470,13 @@ background:radial-gradient(900px 520px at 80% 16%,rgba(232,132,44,.30),transpare
 .mtop .dots{flex:1;border-bottom:1px dotted rgba(246,241,231,.3);transform:translateY(-5px);min-width:24px}
 .mtop .price{color:var(--e3);font-weight:700;font-size:15px;white-space:nowrap}
 .mrow .dsc{font-size:13px;color:rgba(246,241,231,.55);margin-top:3px;line-height:1.6;max-width:92%}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:30px;position:relative}
+.gal{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+@media(max-width:840px){.gal{grid-template-columns:repeat(2,1fr)}}
+.gal img{width:100%;height:270px;object-fit:cover;border-radius:18px;transition:transform .5s ease,box-shadow .5s ease;display:block}
+.gal img:hover{transform:scale(1.035);box-shadow:0 24px 56px rgba(0,0,0,.45)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:18px;margin-top:30px;position:relative}
 .st{border-top:1px solid rgba(255,255,255,.14);padding-top:15px}
-.st b{display:block;font-family:"Playfair Display",Georgia,serif;font-size:40px;color:var(--e3);font-weight:500;line-height:1.1}
+.st b{display:block;font-family:"Playfair Display",Georgia,serif;font-size:40px;color:var(--e3);font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums}
 .st span{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,241,231,.5)}
 .contacts{max-width:620px;margin:0 auto}
 .c-card{border:1px solid rgba(255,255,255,.1);border-radius:24px;background:var(--soft);padding:8px 30px}
@@ -480,11 +485,11 @@ background:radial-gradient(900px 520px at 80% 16%,rgba(232,132,44,.30),transpare
 .c-row span{color:rgba(246,241,231,.6)}
 .c-row b{font-weight:600;text-align:right}
 .c-row:hover b{color:var(--e3)}
-.cta{position:relative;overflow:hidden;text-align:center;padding:112px 20px;
-background:radial-gradient(720px 420px at 50% 125%,rgba(232,132,44,.32),transparent 65%),linear-gradient(180deg,var(--soft),var(--ink))}
+.cta{position:relative;overflow:hidden;text-align:center;padding:120px 20px;background:#14100c url("/resto/cta.jpg") center/cover no-repeat}
+.cta:before{content:"";position:absolute;inset:0;background:rgba(20,16,12,.76)}
 .cta h2{font-family:"Playfair Display",Georgia,serif;font-weight:500;font-size:clamp(34px,6vw,62px);line-height:1.1;position:relative}
 .cta h2 i{color:var(--e4)}
-.cta p{max-width:520px;margin:20px auto 0;color:rgba(246,241,231,.72);line-height:1.7;position:relative}
+.cta p{max-width:520px;margin:20px auto 0;color:rgba(246,241,231,.8);line-height:1.7;position:relative;text-shadow:0 1px 14px rgba(0,0,0,.6)}
 .cta .btns{justify-content:center;animation:none;position:relative}
 footer{border-top:1px solid rgba(255,255,255,.08);padding:26px 20px;text-align:center;font-size:12.5px;color:rgba(246,241,231,.45)}
 .stick{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;gap:10px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:rgba(20,16,12,.93);border-top:1px solid rgba(255,255,255,.12);backdrop-filter:blur(14px);transform:translateY(115%);transition:transform .45s cubic-bezier(.22,1,.36,1)}
@@ -496,28 +501,36 @@ footer{border-top:1px solid rgba(255,255,255,.08);padding:26px 20px;text-align:c
 .s-sec:hover{background:rgba(255,255,255,.1)}`;
   const mq = p.marquee.map(w => `<span>${esc(w)}\u00A0\u00A0🔥</span>`).join('');
   const feat = (p.sections[0]?.items || []).slice(0, 4);
-  const cards = feat.length ? `<div class="dgrid">${feat.map((i, k) => `<div class="dish rv" style="--d:${k * .07}s"><div class="ph"><span>🔥</span><em class="pr">${esc(i.price)}</em></div><div class="bd"><h3>${esc(i.name)}</h3>${i.desc ? `<p>${esc(i.desc)}</p>` : ''}</div></div>`).join('')}</div>` : '';
+  const dishImg = k => '/resto/dish' + (k % 3 + 1) + '.jpg';
+  const cards = feat.length ? `<div class="dgrid">${feat.map((i, k) => `<div class="dish rv" style="--d:${k * .07}s"><div class="ph"><img src="${dishImg(k)}" alt="${esc(i.name)}" loading="lazy"><em class="pr">${esc(i.price)}</em></div><div class="bd"><h3>${esc(i.name)}</h3>${i.desc ? `<p>${esc(i.desc)}</p>` : ''}</div></div>`).join('')}</div>` : '';
   const menu = `<div class="menu">${p.sections.map(s => `<div class="mcat rv"><h3>${esc(s.title)}</h3>${s.items.map(i => `<div class="mrow"><div class="mtop"><b>${esc(i.name)}</b><span class="dots"></span><span class="price">${esc(i.price)}</span></div>${i.desc ? `<div class="dsc">${esc(i.desc)}</div>` : ''}</div>`).join('')}</div>`).join('')}</div>`;
+  const hasR = p.rating > 0;
+  const fStat = p.stats.find(s => s[1] === (hasR ? 'Рейтинг' : 'Позиций')) || null;
+  const fcard = fStat ? `<div class="fcard"><b data-to="${fStat[0]}" data-dec="${fStat[2]}">0</b><span>${hasR ? '★ рейтинг гостей' : 'позиций в меню'}</span></div>` : '';
+  const restStats = p.stats.filter(s => s !== fStat);
+  const statsRow = restStats.length >= 2 ? `<div class="stats">${restStats.map(([v, t, d], i) => `<div class="st rv" style="--d:${i * .08}s"><b data-to="${v}" data-dec="${d}">0</b><span>${t}</span></div>`).join('')}</div>` : '';
   const html = `${head(p, 'resto', css)}
 <div id="hd"><div class="hdin"><a class="brand" href="#top"><span class="flame">🔥</span><span>${esc(p.name)}</span></a><nav class="hnav"><a href="#menu-full">Меню</a><a href="#story">О нас</a><a href="#contacts">Контакты</a></nav>${p.phone ? `<a class="hcta" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.cta)}</a>` : ''}</div></div>
 ${badge}
 <section class="hero" id="top"><div class="hwrap">
 <div class="pill">🔥 ${esc(p.niche)}${p.city ? ' · ' + esc(p.city) : ''}</div>
-<h1>Приготовлено с <i>душой</i>.</h1>
+<h1>Приготовлено на огне.<br>Подаётся с <i>душой</i>.</h1>
 ${p.tagline ? `<p class="sub">${esc(p.tagline)}</p>` : ''}
-<div class="btns">${ctaBtns(p, 'b')}</div>
+<div class="btns">${ctaBtns(p, 'b')}<a class="b" href="#menu-full">Изучить меню</a></div>
 <div class="meta">${p.address ? `<span>📍 ${esc(p.address)}</span>` : ''}${p.rating ? `<span><b>★ ${esc(p.rating)}</b> · ${p.reviews} ${plural(p.reviews, 'отзыв', 'отзыва', 'отзывов')}</span>` : ''}${p.city ? `<span>${esc(p.city)}</span>` : ''}</div>
 </div></section>
 <div class="mq"><div class="mq-t">${mq}${mq}</div></div>
-${cards ? `<section class="sec" id="menu"><div class="inner"><div class="head rv"><div class="eyebrow">Сегодня к нам</div><h2>Любимые позиции</h2><p>То, что заказывают чаще всего — прямо с кухни.</p></div>${cards}</div></section>` : ''}
+${cards ? `<section class="sec" id="menu"><div class="inner"><div class="head rv"><div class="eyebrow">От очага</div><h2>Сегодняшние хиты</h2><p>Несколько блюд, о которых не перестают говорить гости — прямо с кухни.</p></div>${cards}</div></section>` : ''}
 <section class="sec alt" id="story"><div class="inner story">
-<div class="scard rv"><h3>Почему к нам возвращаются</h3>${statsHtml(p)}</div>
+<div class="sphoto rv"><img src="/resto/story.jpg" alt="Кухня на открытом огне" loading="lazy">${fcard}</div>
 <div class="txt rv"><div class="eyebrow">Наша история</div><h2 style="font-family:'Playfair Display',Georgia,serif;font-weight:500;font-size:clamp(28px,4vw,42px);margin-top:12px;line-height:1.2">Всё начинается с <i style="color:var(--e4)">огня</i> и свежих продуктов.</h2>${p.about ? `<p>${esc(p.about)}</p>` : ''}
-<div class="feat">${p.features.map(f => `<div class="f"><span class="fi">${f[0]}</span><div><b>${esc(f[1])}</b><p>${esc(f[2])}</p></div></div>`).join('')}</div></div>
+<div class="feat">${p.features.map(f => `<div class="f"><span class="fi">${f[0]}</span><div><b>${esc(f[1])}</b><p>${esc(f[2])}</p></div></div>`).join('')}</div>${statsRow}</div>
 </div></section>
 <section class="sec" id="menu-full"><div class="inner"><div class="head rv"><div class="eyebrow">Меню</div><h2>${esc(p.sectionsTitle)}</h2><p>Цены и наличие уточняйте при визите — меню меняется каждый день.</p></div>${menu}</div></section>
-<section class="sec alt" id="contacts"><div class="inner"><div class="head rv"><div class="eyebrow">Нас найти</div><h2>Заходите <i>в гости</i>.</h2></div>${contactsHtml(p, 'c-row')}</div></section>
-<section class="cta"><h2>Голодны? <i>Заходите.</i></h2><p>Столик можно забронировать заранее по телефону — или просто загляните, мы всегда рады гостям.</p><div class="btns">${ctaBtns(p, 'b')}</div></section>
+<section class="sec alt" id="gallery"><div class="inner"><div class="head rv"><div class="eyebrow">Внутри зала</div><h2>Тёплый свет, тёплые тарелки</h2><p>Атмосфера, ради которой возвращаются — зал, кухня и блюда.</p></div>
+<div class="gal rv"><img src="/resto/story.jpg" alt="Кухня" loading="lazy"><img src="/resto/dish2.jpg" alt="Блюдо" loading="lazy"><img src="/resto/hero.jpg" alt="Зал" loading="lazy"><img src="/resto/cta.jpg" alt="Огонь" loading="lazy"></div></div></section>
+<section class="sec" id="contacts"><div class="inner"><div class="head rv"><div class="eyebrow">Нас найти</div><h2>Заходите <i>в гости</i>.</h2></div>${contactsHtml(p, 'c-row')}</div></section>
+<section class="cta"><h2>Голодны? <i>Огонь горит.</i></h2><p>Столик можно забронировать заранее по телефону — или просто загляните, мы всегда рады гостям.</p><div class="btns">${ctaBtns(p, 'b')}</div></section>
 <footer>© ${esc(p.name)}${p.city ? ' · ' + esc(p.city) : ''} · Демо-страница, собрана автоматически</footer>
 ${stick(p)}${JS}</body></html>`;
   return html;
