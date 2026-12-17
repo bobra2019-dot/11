@@ -477,7 +477,7 @@ const fresh = l => l && l.status === 'new' && !db().messages.some(m => m.leadId 
 function autoLog(a, l, ok, info) { a.log.unshift({ at: now(), leadId: l?.id, name: l?.name || '?', ok, info: String(info || '').slice(0, 300) }); a.log = a.log.slice(0, 50); }
 function autoPub(uid) {
   const a = AUTO(uid), t = tg.status(uid);
-  return { queue: a.queue.length, paused: a.paused, nextAt: a.nextAt, workHours: true, tg: !!t.connected, sentToday: t.newToday || 0, limit: t.limit || 20, log: a.log.slice(0, 15), names: a.queue.slice(0, 5).map(id => db().leads.find(l => l.id === id)?.name).filter(Boolean) };
+  return { queue: a.queue.length, paused: a.paused, nextAt: a.nextAt, workHours: true, tg: !!t.connected, sentToday: t.newToday || 0, limit: t.limit || 0, log: a.log.slice(0, 15), names: a.queue.slice(0, 5).map(id => db().leads.find(l => l.id === id)?.name).filter(Boolean) };
 }
 on('GET', '/api/auto', (req, res, { u }) => send(res, 200, autoPub(u.id)));
 on('POST', '/api/auto', (req, res, { u, b }) => {
@@ -522,7 +522,7 @@ async function autoTick() {
         a.nextAt = Date.now() + (90 + Math.random() * 150) * 1000; // 1,5–4 мин между сообщениями
       } catch (e) {
         const m = e.message || '';
-        if (/Лимит новых чатов/.test(m)) { a.nextAt = Date.now() + 60 * 60e3; if (!a.log[0] || !/Лимит/.test(a.log[0].info)) autoLog(a, null, false, 'Дневной лимит исчерпан — продолжу завтра'); }
+        if (/Лимит новых чатов/.test(m)) { a.nextAt = Date.now() + 60 * 60e3; if (!a.log[0] || !/Лимит/.test(a.log[0].info)) autoLog(a, null, false, 'Telegram сам ограничил новые чаты — продолжу, когда снимет'); }
         else if (/Подожди (\d+)/.test(m)) a.nextAt = Date.now() + (+m.match(/Подожди (\d+)/)[1] + 5) * 1000;
         else if (/просит подождать (\d+) мин/.test(m)) a.nextAt = Date.now() + (+m.match(/просит подождать (\d+) мин/)[1] + 1) * 60e3;
         else if (/спам-ограничение|FLOOD|заблокирован в Telegram|Сессия Telegram закончилась/i.test(m)) { a.paused = true; autoLog(a, l, false, 'Telegram ограничил отправку, автоотправка на паузе: ' + m); }

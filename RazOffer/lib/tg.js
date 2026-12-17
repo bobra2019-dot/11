@@ -144,9 +144,9 @@ async function logout(uid) {
 function status(uid) {
   const t = ctx.store.db.settings[uid]?.tg || {};
   const today = new Date().toDateString();
-  return { connected: !!(t.session && clients[uid]), me: t.me || null, limit: t.limit || 20, newToday: t.day === today ? t.newCount || 0 : 0 };
+  return { connected: !!(t.session && clients[uid]), me: t.me || null, limit: t.limit || 0, newToday: t.day === today ? t.newCount || 0 : 0 };
 }
-function setLimit(uid, n) { conf(uid).limit = Math.max(1, Math.min(+n || 20, 50)); ctx.store.save(); }
+function setLimit(uid, n) { conf(uid).limit = Math.max(0, +n || 0); ctx.store.save(); } // 0 — без дневного лимита
 
 // ---- поиск компании в Telegram ----
 const digits = p => p.replace(/\D/g, '').replace(/^8(?=\d{10}$)/, '7');
@@ -182,7 +182,6 @@ async function send(uid, lead, text) {
   const t = conf(uid), today = new Date().toDateString();
   if (t.day !== today) { t.day = today; t.newCount = 0; }
   if (isNew) {
-    if (t.newCount >= (t.limit || 20)) throw new Error(`Лимит новых чатов на сегодня (${t.limit || 20}) исчерпан. Это защита от бана. Тем, кому уже писал, отправлять можно.`);
     const wait = 40e3 - (Date.now() - (t.lastNew || 0));
     if (wait > 0) throw new Error(`Подожди ${Math.ceil(wait / 1000)} сек. перед новым чатом. Так Telegram не заподозрит спам.`);
   }

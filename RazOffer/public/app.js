@@ -303,7 +303,7 @@ function selBar() {
 async function autoStart(btn) {
   const s = await api('/api/auto');
   if (!s.tg) return toast('Сначала подключи Telegram: Настройки → Telegram', 1);
-  if (!confirm(`Написать ${SEL.size} компаниям автоматически?\n\n• Текст каждому пишет ИИ (или шаблон, если ИИ не ответит)\n• Отправка по одному раз в 1,5–4 минуты, круглосуточно (24/7)\n• Не больше ${s.limit} новых чатов в день (защита от бана)\n• Компании без Telegram и мобильного номера пропускаются\n\nОстановить можно в любой момент.`)) return;
+  if (!confirm(`Написать ${SEL.size} компаниям автоматически?\n\n• Текст каждому пишет ИИ (или шаблон, если ИИ не ответит)\n• Отправка по одному раз в 1,5–4 минуты, круглосуточно (24/7)\n• Дневного лимита нет — без ограничений по счётчику\n• Компании без Telegram и мобильного номера пропускаются\n\nОстановить можно в любой момент.`)) return;
   btn.disabled = true;
   try { const r = await api('/api/auto', { method: 'POST', body: { ids: [...SEL] } }); toast(`В очередь: ${r.added}${r.skipped ? ` · пропущено ${r.skipped} (нет Telegram/мобильного или уже писал)` : ''}`); SEL.clear(); selBar(); document.querySelectorAll('.sel').forEach(c => c.checked = false); $('#selAll') && ($('#selAll').checked = false); autoBox(); }
   catch (e) { toast(esc(e.message), 1); btn.disabled = false; }
@@ -313,10 +313,10 @@ async function autoBox() {
   let s; try { s = await api('/api/auto'); } catch { return; }
   if (!$('#autoBox')) return;
   const mins = s.nextAt > Date.now() ? Math.ceil((s.nextAt - Date.now()) / 60e3) : 0;
-  const state = !s.queue ? 'Очередь пуста' : s.paused ? 'На паузе' : !s.tg ? 'Ждёт подключения Telegram' : s.sentToday >= s.limit ? 'Дневной лимит исчерпан — продолжу завтра' : mins ? `Следующее сообщение через ~${mins} мин` : 'Отправляю…';
+  const state = !s.queue ? 'Очередь пуста' : s.paused ? 'На паузе' : !s.tg ? 'Ждёт подключения Telegram' : mins ? `Следующее сообщение через ~${mins} мин` : 'Отправляю…';
   el.innerHTML = (s.queue || s.log.length) ? `<div class="card mb-4 space-y-3 p-4">
     <div class="flex flex-wrap items-center justify-between gap-2"><div class="min-w-0 flex-1"><div class="flex items-center gap-2 text-sm font-semibold">${ic('bolt')}Автоотправка ${tip('RazOffer сам пишет и отправляет первое сообщение выбранным лидам через твой Telegram. Если ты напишешь лиду вручную, он выпадет из очереди.')}</div>
-    <div class="mt-0.5 text-xs break-words text-zinc-400">В очереди: <b class="text-zinc-200">${s.queue}</b> · новых чатов сегодня: ${s.sentToday}/${s.limit} · ${state}</div>${s.names.length ? `<div class="mt-0.5 truncate text-xs text-zinc-500">Дальше: ${s.names.map(esc).join(', ')}</div>` : ''}</div>
+    <div class="mt-0.5 text-xs break-words text-zinc-400">В очереди: <b class="text-zinc-200">${s.queue}</b> · новых чатов сегодня: <b class="text-zinc-200">${s.sentToday}</b> · ${state}</div>${s.names.length ? `<div class="mt-0.5 truncate text-xs text-zinc-500">Дальше: ${s.names.map(esc).join(', ')}</div>` : ''}</div>
     <div class="flex gap-2">${s.queue ? (s.paused ? `<button class="btn-acc" onclick="autoCtl('resume')">Продолжить</button>` : `<button class="btn" onclick="autoCtl('stop')">Пауза</button>`) + `<button class="btn" onclick="autoCtl('stop',1)">Очистить</button>` : ''}</div></div>
     ${s.log.length ? `<details class="text-xs"><summary class="cursor-pointer text-zinc-400">Журнал (${s.log.length})</summary><div class="mt-2 max-h-60 space-y-1.5 overflow-y-auto">${s.log.map(x => `<div class="rounded-lg bg-white/5 p-2 ${x.ok ? '' : 'text-rose-300'}"><span class="text-zinc-500">${new Date(x.at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })}</span> ${x.ok ? '✓' : '<b>!</b>'} ${x.leadId ? `<a class="underline" onclick="openLead(${x.leadId})">${esc(x.name)}</a>` : ''}<div class="mt-0.5 ${x.ok ? 'text-zinc-400' : ''}">${esc(x.info)}</div></div>`).join('')}</div></details>` : ''}
   </div>` : '';
@@ -607,8 +607,8 @@ async function tgCard(step) {
     el.innerHTML = `${top}
       <div class="flex items-center gap-3 rounded-xl bg-white/5 p-3"><div class="flex size-10 items-center justify-center rounded-full bg-sky-500/15 text-sky-300">${ic('send')}</div>
         <div class="min-w-0"><div class="truncate text-sm font-medium">${esc(TG.me?.name || 'Аккаунт')}</div><div class="truncate text-xs text-zinc-400">${TG.me?.username ? '@' + esc(TG.me.username) + ' · ' : ''}подключён</div></div></div>
-      <div><div class="lbl">Новых чатов в день: <b class="text-zinc-200">${TG.newToday}</b> из <b class="text-zinc-200">${TG.limit}</b> ${tip('Защита от спам-блока. Новым считается чат с компанией, которой ты ещё не писал. Переписка с теми, кому уже писал, не ограничена.')}</div>
-        <div class="flex gap-2"><input id="tgLim" type="number" min="1" max="50" class="inp" value="${TG.limit}"><button class="btn" onclick="tgLimit()">Сохранить</button></div></div>
+      <div><div class="lbl">Новых чатов сегодня: <b class="text-zinc-200">${TG.newToday}</b> ${tip('Дневного лимита больше нет — отправка идёт круглосуточно и без ограничений по счётчику. Но сам Telegram может ограничить аккаунт за массовые новые чаты: тогда автоотправка встанет на паузу сама и продолжит, когда ограничение снимут.')}</div>
+        <div class="text-xs text-zinc-500">Лимит снят — писать можно без ограничений.</div></div>
       <button class="btn w-full text-red-300" onclick="tgOut()">${ic('out')}Отключить Telegram</button>`;
     return;
   }
@@ -661,7 +661,7 @@ async function tgCard(step) {
     catch (err) { toast(esc(err.message), 1); b.disabled = false; b.textContent = 'Получить код'; }
   };
 }
-async function tgLimit() { await api('/api/tg/limit', { method: 'POST', body: { limit: +$('#tgLim').value } }); toast('Сохранено'); tgCard(); }
+async function tgLimit() { await api('/api/tg/limit', { method: 'POST', body: { limit: +($('#tgLim')?.value || 0) } }); toast('Сохранено'); tgCard(); }
 async function tgOut() { if (!confirm('Отключить Telegram от RazOffer? Сессия будет удалена.')) return; await api('/api/tg/logout', { method: 'POST' }); TG = { connected: false }; tgCard(); }
 function aiVis() { const p = $('#aP').value; $('#aOpen').classList.toggle('hidden', p !== 'openai'); $('#aGiga').classList.toggle('hidden', p !== 'gigachat'); $('#aKeyW').classList.toggle('hidden', p === 'none'); }
 function preset(k) { $('#aU').value = PRESETS[k][0]; $('#aM').value = PRESETS[k][1]; $('#aP').value = 'openai'; $('#aP').dispatchEvent(new Event('change')); }
