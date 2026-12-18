@@ -40,9 +40,9 @@ const FB = {
     { title: 'Дополнительно', items: [{ name: 'Срочно', desc: 'В день обращения', price: '+30%' }, { name: 'Выезд', desc: 'По городу', price: 'от 500 ₽' }] }] },
 };
 
-const MODELS = ['noir', 'splash', 'clean', 'resto'];
+const MODELS = ['noir', 'splash', 'clean', 'resto', 'detail'];
 // Версия шаблонов: при изменении шаблонов поднять — автоотправка сама пересоберёт устаревшие демо
-const VER = 2;
+const VER = 3;
 
 async function build(lead, ai, cfg, opts = {}) {
   const niche = detect(lead);

@@ -393,7 +393,7 @@ async function openLead(id) {
       <div><div class="lbl">Напомнить ${tip('Когда вернуться к компании. Ставится само: через 2 дня после твоего сообщения.')}</div><input type="datetime-local" class="inp [color-scheme:dark]" value="${nextVal}" onchange="patchLead(${l.id},{nextAt:this.value?new Date(this.value).getTime():null})"></div>
       <div><div class="lbl">Владелец / ЛПР</div><input class="inp" value="${esc(l.owner)}" placeholder="Имя, если узнал" onchange="patchLead(${l.id},{owner:this.value})"></div>
       <div class="field-demo"><div class="lbl">Демо-сайт ${tip('Демо-страница собирается из данных компании: название, адрес, услуги и цены. Выбери модель оформления — тёмная, яркая или светлая. Ссылка уходит в первом сообщении при автоотправке.')}</div>
-        <div class="flex gap-1 mb-2 flex-wrap">${[['noir', 'Тёмная'], ['splash', 'Яркая'], ['clean', 'Светлая'], ['resto', 'Ресторан']].map(([m, t]) => `<button class="chip ${l.demoModel === m ? 'on' : ''}" data-m="${m}" onclick="pickModel(this)">${t}</button>`).join('')}</div>
+        <div class="flex gap-1 mb-2 flex-wrap">${[['noir', 'Тёмная'], ['splash', 'Яркая'], ['clean', 'Светлая'], ['resto', 'Ресторан'], ['detail', 'Детейлинг']].map(([m, t]) => `<button class="chip ${l.demoModel === m ? 'on' : ''}" data-m="${m}" onclick="pickModel(this)">${t}</button>`).join('')}</div>
         ${l.demoUrl ? `<div class="flex gap-2"><a class="btn flex-1 truncate" target="_blank" href="${esc(l.demoUrl)}">Открыть</a><button class="btn !px-3" onclick="copy('${esc(l.demoUrl)}')">${ic('copy')}</button><button class="btn !px-3" title="Пересоздать в выбранной модели" onclick="makeDemo(${l.id},this)">${ic('spark')}</button></div>` : `<button class="btn w-full" onclick="makeDemo(${l.id},this)">${ic('spark')}Сделать демо</button>`}</div>
     </div>
     <div><div class="lbl">Заметка</div><textarea class="inp min-h-16" placeholder="Что важно помнить" onchange="patchLead(${l.id},{note:this.value})">${esc(l.note)}</textarea></div>
@@ -453,7 +453,7 @@ async function makeDemo(id, btn) {
   btn.disabled = true; btn.innerHTML = 'Делаю…';
   try {
     const r = await api(`/api/leads/${id}/demo`, { method: 'POST', body: { model } });
-    toast('Демо готово — ' + ({ noir: 'тёмная', splash: 'яркая', clean: 'светлая', resto: 'ресторанная' }[r.model] || r.model) + ' модель');
+    toast('Демо готово — ' + ({ noir: 'тёмная', splash: 'яркая', clean: 'светлая', resto: 'ресторанная', detail: 'детейлинговая' }[r.model] || r.model) + ' модель');
     openLead(id); window.open(r.url, '_blank');
   } catch (e) { toast(e.message, 1); btn.disabled = false; }
 }
